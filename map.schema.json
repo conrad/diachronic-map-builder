@@ -1,0 +1,898 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "background": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string",
+          "pattern": "^assets\\/"
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Pixel width of the image file."
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Pixel height of the image file."
+        },
+        "projection": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "equirectangular",
+                  "description": "Positions are [longitude, latitude]. The default choice for real places."
+                },
+                "west": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "south": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "east": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "north": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              },
+              "required": [
+                "type",
+                "west",
+                "south",
+                "east",
+                "north"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "image",
+                  "description": "Any picture. Positions are [x, y] fractions, (0,0) top left to (1,1) bottom right."
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "credit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "image",
+        "width",
+        "height",
+        "projection"
+      ],
+      "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "year": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                },
+                "month": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "day": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 31
+                },
+                "approx": {
+                  "description": "Displays as \"c.\"",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "year"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A date at any precision. Object form is canonical; as a string, use \"1453\", \"May 1453\", \"29 May 1453\", \"1453-05-29\", \"44 BCE\", \"15 March 44 BCE\" or \"c. 300 BCE\"."
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "year": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                },
+                "month": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "day": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 31
+                },
+                "approx": {
+                  "description": "Displays as \"c.\"",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "year"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A date at any precision. Object form is canonical; as a string, use \"1453\", \"May 1453\", \"29 May 1453\", \"1453-05-29\", \"44 BCE\", \"15 March 44 BCE\" or \"c. 300 BCE\"."
+        },
+        "yearsPerSecond": {
+          "default": 10,
+          "description": "Playback speed.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Unique across all points, edges and territories in the map."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[longitude, latitude] for equirectangular backgrounds; [x, y] fractions from the top left for image ones."
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "approx": {
+                    "description": "Displays as \"c.\"",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "year"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Visible from the beginning of this date."
+          },
+          "end": {
+            "description": "Visible through the end of this date. Omit to stay until the timeline ends.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "approx": {
+                    "description": "Displays as \"c.\"",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "year"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "description": {
+            "description": "Plain text for the detail panel. A blank line starts a new paragraph.",
+            "type": "string"
+          },
+          "media": {
+            "default": [],
+            "description": "The first image doubles as the marker thumbnail.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "video",
+                    "audio"
+                  ]
+                },
+                "src": {
+                  "type": "string",
+                  "pattern": "^(assets\\/|https:\\/\\/)",
+                  "description": "YouTube and Vimeo page URLs are embedded when type is \"video\"."
+                },
+                "alt": {
+                  "description": "Describes an image for people who cannot see it.",
+                  "type": "string"
+                },
+                "caption": {
+                  "type": "string"
+                },
+                "source": {
+                  "description": "URL or citation for where it came from.",
+                  "type": "string"
+                },
+                "license": {
+                  "type": "string"
+                },
+                "credit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "src"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "color": {
+            "default": "#7a1f1f",
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "labelSide": {
+            "default": "right",
+            "description": "Change to avoid overlapping labels.",
+            "type": "string",
+            "enum": [
+              "right",
+              "left",
+              "top",
+              "bottom"
+            ]
+          },
+          "enter": {
+            "default": {
+              "preset": "pop"
+            },
+            "type": "object",
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "fade",
+                  "pop"
+                ]
+              },
+              "ms": {
+                "description": "Real time during playback. Scrubbing skips straight to the end state.",
+                "type": "number",
+                "minimum": 0
+              },
+              "years": {
+                "description": "Timeline time, so it scrubs. For change that itself took time.",
+                "type": "number",
+                "minimum": 0
+              },
+              "easing": {
+                "default": "ease-out",
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "ease-in",
+                  "ease-out",
+                  "ease-in-out"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "additionalProperties": false
+          },
+          "exit": {
+            "default": {
+              "preset": "fade"
+            },
+            "type": "object",
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "fade",
+                  "pop"
+                ]
+              },
+              "ms": {
+                "description": "Real time during playback. Scrubbing skips straight to the end state.",
+                "type": "number",
+                "minimum": 0
+              },
+              "years": {
+                "description": "Timeline time, so it scrubs. For change that itself took time.",
+                "type": "number",
+                "minimum": 0
+              },
+              "easing": {
+                "default": "ease-out",
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "ease-in",
+                  "ease-out",
+                  "ease-in-out"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "additionalProperties": false
+          },
+          "ambient": {
+            "default": "none",
+            "description": "Loops while the point is visible.",
+            "type": "string",
+            "enum": [
+              "none",
+              "pulse"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "at",
+          "start"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Unique across all points, edges and territories in the map."
+          },
+          "from": {
+            "type": "string",
+            "description": "Point id."
+          },
+          "to": {
+            "type": "string",
+            "description": "Point id."
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "approx": {
+                    "description": "Displays as \"c.\"",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "year"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Visible from the beginning of this date."
+          },
+          "end": {
+            "description": "Visible through the end of this date. Omit to stay until the timeline ends.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "approx": {
+                    "description": "Displays as \"c.\"",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "year"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "label": {
+            "description": "Listed under Connections in the detail panel of both points.",
+            "type": "string"
+          },
+          "color": {
+            "default": "#7a1f1f",
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "width": {
+            "default": 2.5,
+            "description": "Screen pixels.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "dashed": {
+            "default": false,
+            "type": "boolean"
+          },
+          "arrow": {
+            "default": false,
+            "type": "boolean"
+          },
+          "curve": {
+            "default": 0.2,
+            "description": "Bend as a fraction of length. 0 is straight; sign picks the side.",
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "enter": {
+            "default": {
+              "preset": "draw"
+            },
+            "type": "object",
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "fade",
+                  "draw"
+                ]
+              },
+              "ms": {
+                "description": "Real time during playback. Scrubbing skips straight to the end state.",
+                "type": "number",
+                "minimum": 0
+              },
+              "years": {
+                "description": "Timeline time, so it scrubs. For change that itself took time.",
+                "type": "number",
+                "minimum": 0
+              },
+              "easing": {
+                "default": "ease-out",
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "ease-in",
+                  "ease-out",
+                  "ease-in-out"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "additionalProperties": false
+          },
+          "exit": {
+            "default": {
+              "preset": "fade"
+            },
+            "type": "object",
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "fade",
+                  "draw"
+                ]
+              },
+              "ms": {
+                "description": "Real time during playback. Scrubbing skips straight to the end state.",
+                "type": "number",
+                "minimum": 0
+              },
+              "years": {
+                "description": "Timeline time, so it scrubs. For change that itself took time.",
+                "type": "number",
+                "minimum": 0
+              },
+              "easing": {
+                "default": "ease-out",
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "ease-in",
+                  "ease-out",
+                  "ease-in-out"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "additionalProperties": false
+          },
+          "ambient": {
+            "default": "none",
+            "description": "\"flow\" moves dashes from `from` to `to`.",
+            "type": "string",
+            "enum": [
+              "none",
+              "flow"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "start"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "territories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Unique across all points, edges and territories in the map."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "opacity": {
+            "default": 0.45,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "keyframes": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "year": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                        },
+                        "month": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12
+                        },
+                        "day": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "approx": {
+                          "description": "Displays as \"c.\"",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "year"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "description": "The territory takes this shape from the beginning of this date."
+                },
+                "geometry": {
+                  "type": "string",
+                  "pattern": "^geometry\\/[^/]+\\.geojson$",
+                  "description": "Created by `pnpm territory import`. Coordinates use the same space as point positions."
+                },
+                "color": {
+                  "description": "Overrides the territory color from this keyframe until one that sets another.",
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "transition": {
+                  "default": {
+                    "preset": "crossfade"
+                  },
+                  "type": "object",
+                  "properties": {
+                    "preset": {
+                      "type": "string",
+                      "enum": [
+                        "step",
+                        "crossfade"
+                      ]
+                    },
+                    "ms": {
+                      "description": "Real time during playback. Scrubbing skips straight to the end state.",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "years": {
+                      "description": "Timeline time, so it scrubs. For change that itself took time.",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "easing": {
+                      "default": "ease-out",
+                      "type": "string",
+                      "enum": [
+                        "linear",
+                        "ease-in",
+                        "ease-out",
+                        "ease-in-out"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "preset"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "date",
+                "geometry"
+              ],
+              "additionalProperties": false
+            },
+            "description": "In date order. Each shape lasts until the next keyframe."
+          },
+          "end": {
+            "description": "Visible through the end of this date. Omit to stay until the timeline ends.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "approx": {
+                    "description": "Displays as \"c.\"",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "year"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "exit": {
+            "default": {
+              "preset": "fade"
+            },
+            "type": "object",
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "fade"
+                ]
+              },
+              "ms": {
+                "description": "Real time during playback. Scrubbing skips straight to the end state.",
+                "type": "number",
+                "minimum": 0
+              },
+              "years": {
+                "description": "Timeline time, so it scrubs. For change that itself took time.",
+                "type": "number",
+                "minimum": 0
+              },
+              "easing": {
+                "default": "ease-out",
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "ease-in",
+                  "ease-out",
+                  "ease-in-out"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color",
+          "keyframes"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "title",
+    "background",
+    "timeline"
+  ],
+  "additionalProperties": false
+}

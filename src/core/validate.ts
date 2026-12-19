@@ -1,0 +1,203 @@
+import { endOf, formatDate, startOf } from './dates.ts';
+import { type FeatureCollection, ringsOf, toPixels } from './geometry.ts';
+import { type DiachronicMap, mapSchema } from './schema.ts';
+
+export interface Issue {
+  /** Errors make the map wrong or unrenderable. Warnings are probably mistakes but may be intended. */
+  severity: 'error' | 'warning';
+  /** Where in map.json, e.g. "edges[2].from". */
+  path: string;
+  message: string;
+  hint?: string;
+}
+
+/** Access to the map's own folder. Paths are relative to it. */
+export interface MapFiles {
+  exists(path: string): boolean;
+  readJson(path: string): unknown;
+  /** Pixel size, or null when the format is not one we can read. */
+  imageSize(path: string): { width: number; height: number } | null;
+}
+
+const formatPath = (path: PropertyKey[]) =>
+  path.map((key, i) => (typeof key === 'number' ? `[${key}]` : `${i ? '.' : ''}${String(key)}`)).join('') || '(root)';
+
+export function parseMap(data: unknown): { map: DiachronicMap; issues: [] } | { map: null; issues: Issue[] } {
+  const result = mapSchema.safeParse(data);
+  if (result.success) return { map: result.data, issues: [] };
+  return {
+    map: null,
+    issues: result.error.issues.map((issue) => ({
+      severity: 'error',
+      path: formatPath(issue.path),
+      message: issue.message,
+      hint: 'See map.schema.json for the allowed fields and values.',
+    })),
+  };
+}
+
+/** Checks that the schema cannot express. Run on a map that has already parsed. */
+export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
+  const issues: Issue[] = [];
+  const add = (severity: Issue['severity'], path: string, message: string, hint?: string) =>
+    issues.push({ severity, path, message, hint });
+
+  const { background, timeline } = map;
+  const timelineStart = startOf(timeline.start);
+  const timelineEnd = endOf(timeline.end);
+  if (timelineEnd <= timelineStart) add('error', 'timeline.end', 'The timeline ends before it starts.');
+
+  checkBackground();
+  checkIds();
+
+  map.points.forEach((point, i) => {
+    const path = `points[${i}]`;
+    checkLifetime(path, point);
+    const [x, y] = toPixels(background, point.at);
+    if (x < 0 || y < 0 || x > background.width || y > background.height) {
+      add(
+        'error',
+        `${path}.at`,
+        `"${point.id}" at [${point.at.join(', ')}] is outside the background.`,
+        background.projection.type === 'equirectangular'
+          ? 'Positions are [longitude, latitude], in that order.'
+          : 'Positions are [x, y] fractions between 0 and 1.',
+      );
+    }
+    point.media.forEach((item, j) => {
+      if (item.src.startsWith('assets/')) checkFile(`${path}.media[${j}].src`, item.src);
+    });
+  });
+
+  map.edges.forEach((edge, i) => {
+    const path = `edges[${i}]`;
+    checkLifetime(path, edge);
+    if (edge.from === edge.to) add('error', path, `"${edge.id}" connects "${edge.from}" to itself.`);
+    for (const side of ['from', 'to'] as const) {
+      const point = map.points.find((p) => p.id === edge[side]);
+      if (!point) {
+        const ids = map.points.map((p) => p.id).join(', ');
+        add('error', `${path}.${side}`, `There is no point with id "${edge[side]}".`, `Point ids: ${ids || '(none)'}`);
+        continue;
+      }
+      // A line drawn over timeline years may set out before its destination appears, but not arrive before.
+      const travel = side === 'to' && edge.enter.preset === 'draw' ? (edge.enter.years ?? 0) : 0;
+      if (startOf(edge.start) + travel < startOf(point.start)) {
+        const when = formatDate(point.start);
+        add(
+          'warning',
+          `${path}.start`,
+          `"${edge.id}" reaches its point "${point.id}" before that point appears (${when}).`,
+        );
+      }
+      if (point.end && (!edge.end || endOf(edge.end) > endOf(point.end))) {
+        const when = formatDate(point.end);
+        add('warning', `${path}.end`, `"${edge.id}" is still visible after its point "${point.id}" ends (${when}).`);
+      }
+    }
+  });
+
+  map.territories.forEach((territory, i) => {
+    const path = `territories[${i}]`;
+    const first = territory.keyframes[0];
+    const last = territory.keyframes.at(-1);
+    if (first) checkLifetime(path, { id: territory.id, start: first.date, end: territory.end });
+    if (last && territory.end && endOf(territory.end) <= startOf(last.date)) {
+      add('error', `${path}.end`, `"${territory.id}" ends before its last keyframe.`);
+    }
+    territory.keyframes.forEach((keyframe, j) => {
+      const at = `${path}.keyframes[${j}]`;
+      checkGeometry(`${at}.geometry`, keyframe.geometry);
+      const next = territory.keyframes[j + 1];
+      if (!next) return;
+      const gap = startOf(next.date) - startOf(keyframe.date);
+      if (gap <= 0) {
+        add('error', `${path}.keyframes[${j + 1}].date`, 'Keyframes must be in date order, with no repeated dates.');
+      } else if ((keyframe.transition.years ?? 0) > gap) {
+        add('warning', `${at}.transition.years`, `The transition is cut off by the next keyframe, ${gap} years later.`);
+      }
+    });
+  });
+
+  return issues;
+
+  function checkBackground() {
+    if (checkFile('background.image', background.image)) {
+      const size = files.imageSize(background.image);
+      if (size && (size.width !== background.width || size.height !== background.height)) {
+        add(
+          'error',
+          'background',
+          `The image is ${size.width}x${size.height}, not the stated size.`,
+          'Fix width and height.',
+        );
+      }
+    }
+    if (background.projection.type !== 'equirectangular') return;
+    const { west, south, east, north } = background.projection;
+    if (east <= west || north <= south) {
+      add('error', 'background.projection', 'east must be greater than west, and north greater than south.');
+      return;
+    }
+    const stretch = background.width / background.height / ((east - west) / (north - south));
+    if (Math.abs(stretch - 1) > 0.02) {
+      add(
+        'warning',
+        'background.projection',
+        `The bounds and the image have different proportions (off by a factor of ${stretch.toFixed(2)}).`,
+        'An equirectangular image has the same pixels per degree both ways. Check the bounds and the projection.',
+      );
+    }
+  }
+
+  function checkIds() {
+    const seen = new Map<string, string>();
+    for (const kind of ['points', 'edges', 'territories'] as const) {
+      map[kind].forEach(({ id }, i) => {
+        const path = `${kind}[${i}].id`;
+        const earlier = seen.get(id);
+        if (earlier) add('error', path, `The id "${id}" is already used at ${earlier}.`);
+        else seen.set(id, path);
+      });
+    }
+  }
+
+  function checkLifetime(path: string, item: Pick<DiachronicMap['points'][number], 'id' | 'start' | 'end'>) {
+    const start = startOf(item.start);
+    const end = item.end ? endOf(item.end) : Number.POSITIVE_INFINITY;
+    if (end <= start) {
+      add(
+        'error',
+        `${path}.end`,
+        `"${item.id}" ends before it starts.`,
+        'BCE years count down: 264 BCE comes before 241 BCE.',
+      );
+    } else if (end <= timelineStart || start >= timelineEnd) {
+      add('warning', path, `"${item.id}" is never visible: it falls outside the timeline.`);
+    }
+  }
+
+  function checkFile(path: string, file: string): boolean {
+    if (!file.split('/').includes('..') && files.exists(file)) return true;
+    add('error', path, `The file "${file}" is not in the map's folder.`);
+    return false;
+  }
+
+  function checkGeometry(path: string, file: string) {
+    if (!checkFile(path, file)) return;
+    let rings: unknown[] = [];
+    try {
+      rings = ringsOf(files.readJson(file) as FeatureCollection);
+    } catch {
+      // Reported below along with files that parse but hold no polygons.
+    }
+    if (!rings.length) {
+      add(
+        'error',
+        path,
+        `"${file}" is not a GeoJSON FeatureCollection containing polygons.`,
+        'Recreate it with `pnpm territory import`.',
+      );
+    }
+  }
+}

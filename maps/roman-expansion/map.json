@@ -1,0 +1,385 @@
+{
+  "$schema": "../../map.schema.json",
+  "title": "The Expansion of Rome",
+  "description": "From an Italian republic to an empire around the Mediterranean, 300 BCE to 200 CE.",
+  "background": {
+    "image": "assets/background.jpg",
+    "width": 2700,
+    "height": 1530,
+    "projection": {
+      "type": "equirectangular",
+      "west": -12,
+      "south": 22,
+      "east": 48,
+      "north": 56
+    },
+    "credit": "Relief: Natural Earth. Borders: historical-basemaps (approximate)."
+  },
+  "timeline": {
+    "start": "300 BCE",
+    "end": "200 CE",
+    "yearsPerSecond": 15
+  },
+  "points": [
+    {
+      "id": "rome",
+      "label": "Rome",
+      "at": [12.48, 41.89],
+      "start": "300 BCE",
+      "color": "#9b1c1c",
+      "labelSide": "left",
+      "description": "Seat of the Republic, and from 27 BCE of the emperors."
+    },
+    {
+      "id": "carthage",
+      "label": "Carthage",
+      "at": [10.32, 36.85],
+      "start": "300 BCE",
+      "end": "146 BCE",
+      "color": "#5b3a8c",
+      "labelSide": "left",
+      "description": "Rome's rival for the western Mediterranean. Three wars between the two ended with the city's destruction in 146 BCE."
+    },
+    {
+      "id": "saguntum",
+      "label": "Saguntum",
+      "at": [-0.27, 39.68],
+      "start": "219 BCE",
+      "end": "201 BCE",
+      "color": "#5b3a8c",
+      "labelSide": "left",
+      "description": "Hannibal's siege of this city, an ally of Rome, set off the Second Punic War."
+    },
+    {
+      "id": "cannae",
+      "label": "Cannae",
+      "at": [16.15, 41.3],
+      "start": "2 August 216 BCE",
+      "end": "201 BCE",
+      "color": "#5b3a8c",
+      "description": "Hannibal encircled and destroyed a larger Roman army, one of the worst defeats in Rome's history."
+    },
+    {
+      "id": "zama",
+      "label": "Zama",
+      "at": [9.45, 36.1],
+      "start": "202 BCE",
+      "end": "180 BCE",
+      "color": "#9b1c1c",
+      "labelSide": "bottom",
+      "description": "Scipio defeated Hannibal here and ended the Second Punic War. The exact site is uncertain."
+    },
+    {
+      "id": "corinth",
+      "label": "Corinth",
+      "at": [22.88, 37.91],
+      "start": "146 BCE",
+      "end": "110 BCE",
+      "color": "#9b1c1c",
+      "description": "Sacked by Lucius Mummius in the same year that Carthage fell, bringing Greece under Roman control."
+    },
+    {
+      "id": "alesia",
+      "label": "Alesia",
+      "at": [4.5, 47.54],
+      "start": "52 BCE",
+      "end": "20 BCE",
+      "color": "#9b1c1c",
+      "description": "Julius Caesar besieged the Gallic leader Vercingetorix here while holding off a relief army.\n\nThe surrender decided the conquest of Gaul.",
+      "media": [
+        {
+          "type": "image",
+          "src": "assets/caesar.jpg",
+          "alt": "Marble head of Julius Caesar",
+          "caption": "The Tusculum portrait of Julius Caesar.",
+          "source": "https://commons.wikimedia.org/wiki/File:Head_of_Julius_Caesar_from_Tusculum_MAntTorino_2089_n01.jpg",
+          "license": "Public domain",
+          "credit": "Marie-Lan Taÿ Pamart"
+        }
+      ]
+    },
+    {
+      "id": "actium",
+      "label": "Actium",
+      "at": [20.72, 38.95],
+      "start": "2 September 31 BCE",
+      "end": "1 BCE",
+      "color": "#9b1c1c",
+      "labelSide": "top",
+      "description": "Octavian's fleet defeated Antony and Cleopatra, leaving him without a rival."
+    },
+    {
+      "id": "alexandria",
+      "label": "Alexandria",
+      "at": [29.92, 31.2],
+      "start": "30 BCE",
+      "color": "#9b1c1c",
+      "labelSide": "bottom",
+      "description": "Egypt became a Roman province after the deaths of Antony and Cleopatra. Its grain helped feed the city of Rome."
+    },
+    {
+      "id": "londinium",
+      "label": "Londinium",
+      "at": [-0.09, 51.51],
+      "start": {
+        "year": 47,
+        "approx": true
+      },
+      "color": "#9b1c1c",
+      "labelSide": "left",
+      "description": "Founded a few years after the invasion ordered by Claudius in 43 CE."
+    },
+    {
+      "id": "jerusalem",
+      "label": "Jerusalem",
+      "at": [35.23, 31.78],
+      "start": "70 CE",
+      "end": "100 CE",
+      "color": "#9b1c1c",
+      "description": "Titus took the city and destroyed the Second Temple during the First Jewish Revolt."
+    },
+    {
+      "id": "sarmizegetusa",
+      "label": "Sarmizegetusa",
+      "at": [23.31, 45.62],
+      "start": "106 CE",
+      "color": "#9b1c1c",
+      "labelSide": "top",
+      "ambient": "pulse",
+      "description": "The Dacian capital fell to Trajan at the end of his second Dacian war.",
+      "media": [
+        {
+          "type": "image",
+          "src": "assets/trajans-column.jpg",
+          "alt": "Trajan's Column in Rome",
+          "caption": "Trajan's Column in Rome, whose relief depicts the Dacian wars.",
+          "source": "https://commons.wikimedia.org/wiki/File:Colonna_Traiana_Santissimo_Nome_di_Maria_dome_Rome.jpg",
+          "license": "CC0",
+          "credit": "Jebulon"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "hannibal-march",
+      "from": "saguntum",
+      "to": "cannae",
+      "start": "218 BCE",
+      "end": "201 BCE",
+      "label": "Hannibal's march on Italy over the Alps (route simplified)",
+      "color": "#5b3a8c",
+      "arrow": true,
+      "curve": 0.55,
+      "enter": {
+        "preset": "draw",
+        "years": 2.6,
+        "easing": "linear"
+      }
+    },
+    {
+      "id": "scipio-africa",
+      "from": "rome",
+      "to": "zama",
+      "start": "204 BCE",
+      "end": "180 BCE",
+      "label": "Scipio's African campaign (route simplified)",
+      "color": "#9b1c1c",
+      "arrow": true,
+      "curve": -0.3,
+      "enter": {
+        "preset": "draw",
+        "years": 2,
+        "easing": "linear"
+      }
+    },
+    {
+      "id": "caesar-gaul",
+      "from": "rome",
+      "to": "alesia",
+      "start": "58 BCE",
+      "end": "20 BCE",
+      "label": "Caesar's Gallic War",
+      "color": "#9b1c1c",
+      "arrow": true,
+      "enter": {
+        "preset": "draw",
+        "years": 6,
+        "easing": "linear"
+      }
+    },
+    {
+      "id": "octavian-egypt",
+      "from": "actium",
+      "to": "alexandria",
+      "start": "2 September 31 BCE",
+      "end": "1 BCE",
+      "label": "Octavian pursues Antony and Cleopatra",
+      "color": "#9b1c1c",
+      "arrow": true,
+      "curve": 0.15,
+      "enter": {
+        "preset": "draw",
+        "years": 0.4
+      }
+    },
+    {
+      "id": "egyptian-grain",
+      "from": "alexandria",
+      "to": "rome",
+      "start": "20 BCE",
+      "label": "Grain shipments to the capital",
+      "color": "#8a6100",
+      "curve": -0.25,
+      "ambient": "flow",
+      "enter": {
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "claudius-britain",
+      "from": "rome",
+      "to": "londinium",
+      "start": "43 CE",
+      "end": "70 CE",
+      "label": "Conquest of Britain under Claudius",
+      "color": "#9b1c1c",
+      "arrow": true,
+      "enter": {
+        "preset": "draw",
+        "years": 4,
+        "easing": "linear"
+      }
+    },
+    {
+      "id": "trajan-dacia",
+      "from": "rome",
+      "to": "sarmizegetusa",
+      "start": "101 CE",
+      "end": "130 CE",
+      "label": "Trajan's Dacian wars",
+      "color": "#9b1c1c",
+      "arrow": true,
+      "enter": {
+        "preset": "draw",
+        "years": 5,
+        "easing": "linear"
+      }
+    }
+  ],
+  "territories": [
+    {
+      "id": "ptolemaic-egypt",
+      "label": "Ptolemaic Kingdom",
+      "color": "#2f7d6b",
+      "end": "31 BCE",
+      "exit": {
+        "preset": "fade",
+        "years": 3
+      },
+      "keyframes": [
+        {
+          "date": "300 BCE",
+          "geometry": "geometry/ptolemaic-300bce.geojson"
+        },
+        {
+          "date": "200 BCE",
+          "geometry": "geometry/ptolemaic-200bce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 10
+          }
+        },
+        {
+          "date": "110 BCE",
+          "geometry": "geometry/ptolemaic-100bce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "carthaginian-empire",
+      "label": "Carthage",
+      "color": "#5b3a8c",
+      "end": "147 BCE",
+      "exit": {
+        "preset": "fade",
+        "years": 2
+      },
+      "keyframes": [
+        {
+          "date": "300 BCE",
+          "geometry": "geometry/carthage-300bce.geojson"
+        },
+        {
+          "date": "218 BCE",
+          "geometry": "geometry/carthage-200bce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 17,
+            "easing": "linear"
+          }
+        }
+      ]
+    },
+    {
+      "id": "roman-state",
+      "label": "Rome",
+      "color": "#b3261e",
+      "keyframes": [
+        {
+          "date": "300 BCE",
+          "geometry": "geometry/rome-300bce.geojson"
+        },
+        {
+          "date": "218 BCE",
+          "geometry": "geometry/rome-200bce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 17,
+            "easing": "linear"
+          }
+        },
+        {
+          "date": "146 BCE",
+          "geometry": "geometry/rome-100bce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 30,
+            "easing": "linear"
+          }
+        },
+        {
+          "date": "52 BCE",
+          "geometry": "geometry/rome-1bce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 25,
+            "easing": "linear"
+          }
+        },
+        {
+          "date": "43 CE",
+          "geometry": "geometry/rome-100ce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 40,
+            "easing": "linear"
+          }
+        },
+        {
+          "date": "106 CE",
+          "geometry": "geometry/rome-200ce.geojson",
+          "transition": {
+            "preset": "crossfade",
+            "years": 15,
+            "easing": "linear"
+          }
+        }
+      ]
+    }
+  ]
+}

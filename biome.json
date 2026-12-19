@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!.frames",
+      "!.cache",
+      "!map.schema.json",
+      "!maps/*/geometry",
+      "!maps/*/assets",
+      "!.claude"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "json": { "formatter": { "lineWidth": 120 } },
+  "linter": { "rules": { "style": { "noNonNullAssertion": "error", "noDescendingSpecificity": "off" } } }
+}

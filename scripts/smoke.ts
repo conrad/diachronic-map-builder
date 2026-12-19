@@ -1,0 +1,117 @@
+/** pnpm smoke: builds the site and uses it in a real browser the way a viewer would. */
+import assert from 'node:assert/strict';
+import { build, preview } from 'vite';
+import { launch, mapReady, openPage } from './browser.ts';
+import { fail, mapNames, ROOT } from './lib.ts';
+
+await build({ root: ROOT, logLevel: 'error' });
+const server = await preview({ root: ROOT, logLevel: 'error', preview: { port: 0, host: '127.0.0.1' } });
+const address = server.resolvedUrls?.local[0] ?? fail('The preview server did not start.');
+const browser = await launch();
+
+async function withPage(query: string, run: (page: Awaited<ReturnType<typeof openPage>>['page']) => Promise<void>) {
+  const { page, problems } = await openPage(browser);
+  await page.goto(`${address}${query}`);
+  await run(page);
+  assert.deepEqual(problems, [], `problems on ${query || 'the index page'}`);
+  await page.close();
+}
+
+const steps: Record<string, () => Promise<void>> = {
+  'the index lists every map': () =>
+    withPage('', async (page) => {
+      for (const name of mapNames()) await page.getByRole('link', { name, exact: true }).waitFor();
+    }),
+
+  'every map renders': async () => {
+    for (const name of mapNames()) await withPage(`?map=${name}`, mapReady);
+  },
+
+  'playing moves the date and animates arrivals; the scrubber pauses': () =>
+    withPage('?map=feature-demo&t=1000', async (page) => {
+      await mapReady(page);
+      const date = page.locator('.date');
+      const before = await date.innerText();
+      await page.getByRole('button', { name: 'Play' }).click();
+      await page.waitForFunction((text) => document.querySelector('.date')?.textContent !== text, before);
+      // The tower arrives during playback, so it must pass through a partly visible state.
+      await page.waitForFunction(
+        () => {
+          const opacity = Number(document.querySelector('[data-id=tower]')?.getAttribute('opacity'));
+          return opacity > 0 && opacity < 1;
+        },
+        undefined,
+        { polling: 'raf' },
+      );
+      await page.getByRole('slider', { name: 'Date' }).press('ArrowRight');
+      await page.getByRole('button', { name: 'Play' }).waitFor();
+    }),
+
+  'a point opens its panel with every kind of media, and connections lead onward': () =>
+    withPage('?map=feature-demo&t=1060', async (page) => {
+      await mapReady(page);
+      await page.locator('[data-id=harbor]').click();
+      const panel = page.getByRole('complementary');
+      await panel.getByRole('heading', { name: 'Harbor' }).waitFor();
+      for (const kind of ['audio', 'video']) {
+        await panel.locator(kind).evaluate(async (element) => {
+          const player = element as HTMLMediaElement;
+          player.muted = true;
+          await player.play();
+        });
+      }
+      await panel.locator('img').evaluate((image) => (image as HTMLImageElement).decode());
+      await panel.getByRole('button', { name: /Tower/ }).click();
+      await panel.getByRole('heading', { name: 'Tower' }).waitFor();
+      await page.keyboard.press('Escape');
+      await panel.getByRole('heading', { name: 'Tower' }).waitFor({ state: 'detached' });
+    }),
+
+  'dragging pans a zoomed map without selecting anything': () =>
+    withPage('?map=feature-demo&t=1060', async (page) => {
+      await mapReady(page);
+      const x = async () => (await page.locator('[data-id=harbor] .dot').boundingBox())?.x ?? Number.NaN;
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      const before = await x();
+      await page.mouse.move(700, 400);
+      await page.mouse.down();
+      await page.mouse.move(760, 400, { steps: 4 });
+      await page.mouse.up();
+      assert.ok(Math.abs((await x()) - before - 60) < 1, 'the map followed the pointer');
+      assert.equal(await page.getByRole('complementary').count(), 0);
+      // Once released, the map must no longer follow the pointer.
+      const released = await x();
+      await page.mouse.move(500, 300, { steps: 3 });
+      assert.equal(await x(), released, 'the map stayed put after release');
+    }),
+
+  'an unzoomed map refits when the window changes, even after a drag': () =>
+    withPage('?map=feature-demo&t=1060', async (page) => {
+      await mapReady(page);
+      await page.mouse.move(700, 400);
+      await page.mouse.down();
+      await page.mouse.move(760, 400, { steps: 4 });
+      await page.mouse.up();
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.locator('[data-id=harbor]').click({ timeout: 5000 });
+      await page.getByRole('complementary').getByRole('heading', { name: 'Harbor' }).waitFor();
+    }),
+};
+
+let failed = false;
+try {
+  for (const [name, run] of Object.entries(steps)) {
+    try {
+      await run();
+      console.log(`ok   ${name}`);
+    } catch (error) {
+      failed = true;
+      console.log(`FAIL ${name}\n${(error as Error).message}`);
+    }
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+process.exit(failed ? 1 : 0);
