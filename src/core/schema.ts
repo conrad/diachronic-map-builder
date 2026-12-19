@@ -1,0 +1,196 @@
+import { z } from 'zod';
+import { DATE_HELP, dateProblem, type HistoricalDate, parseDate } from './dates.ts';
+import { easings, edgePresets, keysOf, pointPresets } from './presets.ts';
+
+/** The map.json format. This is the single source of truth; map.schema.json is generated from it. */
+
+const structuredDate = z
+  .strictObject({
+    year: z.int().describe('Negative for BCE: -300 is 300 BCE. Never 0.'),
+    month: z.int().min(1).max(12).optional(),
+    day: z.int().min(1).max(31).optional(),
+    approx: z.boolean().optional().describe('Displays as "c."'),
+  })
+  .superRefine((date, ctx) => {
+    const problem = dateProblem(date);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
+
+const dateString = z.string().transform((text, ctx): HistoricalDate => {
+  const date = parseDate(text);
+  if (date) return date;
+  ctx.addIssue({ code: 'custom', message: `"${text}" is not a recognised date; ${DATE_HELP}` });
+  return z.NEVER;
+});
+
+// Dispatching on type keeps error messages specific; a plain union reports only "invalid input".
+const date = z
+  .union([structuredDate, dateString], {
+    error: (issue) => {
+      const nested = (issue as { errors?: { message: string; path: PropertyKey[] }[][] }).errors ?? [];
+      const relevant = nested[typeof issue.input === 'string' ? 1 : 0] ?? [];
+      const text = relevant.map((e) => [...e.path, e.message].join(': ')).join('; ');
+      return `Invalid date: ${text || DATE_HELP}`;
+    },
+  })
+  .describe(`A date at any precision. Object form is canonical; as a string, ${DATE_HELP}.`);
+
+const id = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'ids are kebab-case: lowercase letters, digits and single hyphens')
+  .describe('Unique across all points, edges and territories in the map.');
+
+const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'colors are 6-digit hex, like "#b3261e"');
+
+const position = z
+  .tuple([z.number(), z.number()])
+  .describe(
+    '[longitude, latitude] for equirectangular backgrounds; [x, y] fractions from the top left for image ones.',
+  );
+
+const timing = {
+  ms: z.number().min(0).optional().describe('Real time during playback. Scrubbing skips straight to the end state.'),
+  years: z.number().min(0).optional().describe('Timeline time, so it scrubs. For change that itself took time.'),
+  easing: z.enum(keysOf(easings)).default('ease-out'),
+};
+const oneClock = (a: { ms?: number; years?: number }) => a.ms === undefined || a.years === undefined;
+const oneClockMessage = 'set either ms or years, not both';
+
+const animation = <T extends string>(presets: [T], preset: NoInfer<T>, ms: number) =>
+  z
+    .strictObject({ preset: z.enum(presets), ...timing })
+    .refine(oneClock, oneClockMessage)
+    .transform((a) => (a.ms === undefined && a.years === undefined ? { ...a, ms } : a))
+    .prefault({ preset });
+
+const media = z.strictObject({
+  type: z.enum(['image', 'video', 'audio']),
+  src: z
+    .string()
+    .regex(/^(assets\/|https:\/\/)/, 'src is a path starting with "assets/" or an https:// URL')
+    .describe('YouTube and Vimeo page URLs are embedded when type is "video".'),
+  alt: z.string().optional().describe('Describes an image for people who cannot see it.'),
+  caption: z.string().optional(),
+  source: z.string().optional().describe('URL or citation for where it came from.'),
+  license: z.string().optional(),
+  credit: z.string().optional(),
+});
+
+const lifetime = {
+  start: date.describe('Visible from the beginning of this date.'),
+  end: date.optional().describe('Visible through the end of this date. Omit to stay until the timeline ends.'),
+};
+
+const point = z.strictObject({
+  id,
+  label: z.string().min(1),
+  at: position,
+  ...lifetime,
+  description: z.string().optional().describe('Plain text for the detail panel. A blank line starts a new paragraph.'),
+  media: z.array(media).default([]).describe('The first image doubles as the marker thumbnail.'),
+  color: color.default('#7a1f1f'),
+  labelSide: z
+    .enum(['right', 'left', 'top', 'bottom'])
+    .default('right')
+    .describe('Change to avoid overlapping labels.'),
+  enter: animation(keysOf(pointPresets), 'pop', 500),
+  exit: animation(keysOf(pointPresets), 'fade', 400),
+  ambient: z.enum(['none', 'pulse']).default('none').describe('Loops while the point is visible.'),
+});
+
+const edge = z.strictObject({
+  id,
+  from: z.string().describe('Point id.'),
+  to: z.string().describe('Point id.'),
+  ...lifetime,
+  label: z.string().optional().describe('Listed under Connections in the detail panel of both points.'),
+  color: color.default('#7a1f1f'),
+  width: z.number().positive().default(2.5).describe('Screen pixels.'),
+  dashed: z.boolean().default(false),
+  arrow: z.boolean().default(false),
+  curve: z
+    .number()
+    .min(-1)
+    .max(1)
+    .default(0.2)
+    .describe('Bend as a fraction of length. 0 is straight; sign picks the side.'),
+  enter: animation(keysOf(edgePresets), 'draw', 900),
+  exit: animation(keysOf(edgePresets), 'fade', 400),
+  ambient: z.enum(['none', 'flow']).default('none').describe('"flow" moves dashes from `from` to `to`.'),
+});
+
+const transitionPresets = ['step', 'crossfade'] as const;
+
+const keyframe = z.strictObject({
+  date: date.describe('The territory takes this shape from the beginning of this date.'),
+  geometry: z
+    .string()
+    .regex(/^geometry\/[^/]+\.geojson$/, 'geometry is a path like "geometry/rome-100.geojson"')
+    .describe('Created by `pnpm territory import`. Coordinates use the same space as point positions.'),
+  color: color.optional().describe('Overrides the territory color from this keyframe until one that sets another.'),
+  transition: z
+    .strictObject({ preset: z.enum(transitionPresets), ...timing })
+    .refine(oneClock, oneClockMessage)
+    .transform((a) => (a.ms === undefined && a.years === undefined ? { ...a, ms: 800 } : a))
+    .prefault({ preset: 'crossfade' }),
+});
+
+const territory = z.strictObject({
+  id,
+  label: z.string().min(1),
+  color,
+  opacity: z.number().min(0).max(1).default(0.45),
+  keyframes: z.array(keyframe).min(1).describe('In date order. Each shape lasts until the next keyframe.'),
+  end: lifetime.end,
+  exit: animation(['none', 'fade'] as unknown as ['none' | 'fade'], 'fade', 800),
+});
+
+const background = z.strictObject({
+  image: z.string().regex(/^assets\//, 'image is a path starting with "assets/"'),
+  width: z.int().positive().describe('Pixel width of the image file.'),
+  height: z.int().positive().describe('Pixel height of the image file.'),
+  projection: z.discriminatedUnion('type', [
+    z.strictObject({
+      type: z
+        .literal('equirectangular')
+        .describe('Positions are [longitude, latitude]. The default choice for real places.'),
+      west: z.number().min(-180).max(180),
+      south: z.number().min(-90).max(90),
+      east: z.number().min(-180).max(180),
+      north: z.number().min(-90).max(90),
+    }),
+    z.strictObject({
+      type: z
+        .literal('image')
+        .describe('Any picture. Positions are [x, y] fractions, (0,0) top left to (1,1) bottom right.'),
+    }),
+  ]),
+  credit: z.string().optional(),
+});
+
+export const mapSchema = z.strictObject({
+  $schema: z.string().optional(),
+  title: z.string().min(1),
+  description: z.string().optional(),
+  background,
+  timeline: z.strictObject({
+    start: date,
+    end: date,
+    yearsPerSecond: z.number().positive().default(10).describe('Playback speed.'),
+  }),
+  points: z.array(point).default([]),
+  edges: z.array(edge).default([]),
+  territories: z.array(territory).default([]),
+});
+
+export type DiachronicMap = z.output<typeof mapSchema>;
+export type MapPoint = DiachronicMap['points'][number];
+export type MapEdge = DiachronicMap['edges'][number];
+export type Territory = DiachronicMap['territories'][number];
+export type Background = DiachronicMap['background'];
+export type Media = MapPoint['media'][number];
+export type Position = [number, number];
+
+export function mapJsonSchema() {
+  return z.toJSONSchema(mapSchema, { io: 'input' });
+}

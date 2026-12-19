@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { fixtureMap, mapInput } from './fixture.ts';
+import { mapJsonSchema } from './schema.ts';
+import { checkMap, type MapFiles, parseMap } from './validate.ts';
+
+const polygon = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ],
+  ],
+};
+const files: MapFiles = {
+  exists: () => true,
+  readJson: () => ({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: polygon }] }),
+  imageSize: () => ({ width: 400, height: 200 }),
+};
+const base = mapInput();
+const [pointA, pointB] = base.points as [NonNullable<typeof base.points>[0], NonNullable<typeof base.points>[0]];
+const edge = (base.edges as NonNullable<typeof base.edges>)[0] as NonNullable<typeof base.edges>[0];
+const territory = (base.territories as NonNullable<typeof base.territories>)[0] as NonNullable<
+  typeof base.territories
+>[0];
+
+const check = (overrides: Parameters<typeof fixtureMap>[0], io = files) =>
+  checkMap(fixtureMap(overrides), io).map(({ severity, path }) => `${severity} ${path}`);
+
+describe('parseMap', () => {
+  const problems = (overrides: object) =>
+    parseMap({ ...base, ...overrides }).issues.map((i) => `${i.path}: ${i.message}`);
+
+  it('accepts the fixture', () => {
+    expect(problems({})).toEqual([]);
+  });
+
+  it('points at the field and says what is wrong', () => {
+    expect(problems({ points: [pointA, { ...pointB, start: 'soonish' }] })).toEqual([
+      expect.stringMatching(/^points\[1\]\.start: .*"soonish" is not a recognised date/),
+    ]);
+    expect(problems({ points: [{ ...pointA, start: { year: 0 } }] })).toEqual([
+      expect.stringMatching(/^points\[0\]\.start: .*no year 0/),
+    ]);
+    expect(problems({ points: [{ ...pointA, colour: '#ffffff' }] })).toEqual([
+      expect.stringMatching(/^points\[0\]: .*colour/),
+    ]);
+    expect(problems({ edges: [{ ...edge, enter: { preset: 'draw', ms: 1, years: 1 } }] })).toEqual([
+      expect.stringMatching(/^edges\[0\]\.enter: set either ms or years/),
+    ]);
+  });
+});
+
+describe('checkMap', () => {
+  it('accepts the fixture', () => {
+    expect(check({})).toEqual([]);
+  });
+
+  it('finds broken references and duplicate ids', () => {
+    expect(check({ edges: [{ ...edge, to: 'nowhere' }] })).toEqual(['error edges[0].to']);
+    expect(check({ edges: [{ ...edge, id: 'a' }] })).toEqual(['error edges[0].id']);
+  });
+
+  it('finds impossible and invisible lifetimes', () => {
+    expect(check({ points: [pointA, { ...pointB, end: '60 BCE' }], edges: [] })).toEqual(['error points[1].end']);
+    expect(check({ points: [{ ...pointA, start: '1800', end: undefined }], edges: [] })).toEqual(['warning points[0]']);
+  });
+
+  it('warns when an edge outlives a point', () => {
+    expect(check({ edges: [{ ...edge, start: '70 BCE', end: '60 CE' }] })).toEqual([
+      'warning edges[0].start',
+      'warning edges[0].end',
+      'warning edges[0].start',
+    ]);
+  });
+
+  it('lets an edge set out for a point that has not appeared yet', () => {
+    const points = [pointA, { ...pointB, start: '10 BCE' }];
+    expect(check({ points })).toEqual([]);
+    expect(check({ points, edges: [{ ...edge, enter: { preset: 'draw', years: 5 } }] })).toEqual([
+      'warning edges[0].start',
+    ]);
+  });
+
+  it('finds points off the map', () => {
+    expect(check({ points: [{ ...pointA, at: [12.5, 41.9] }], edges: [] })).toEqual(['error points[0].at']);
+  });
+
+  it('finds keyframes out of order', () => {
+    expect(check({ territories: [{ ...territory, keyframes: [...territory.keyframes].reverse() }] })).toEqual([
+      'error territories[0].keyframes[1].date',
+    ]);
+  });
+
+  it('finds missing files, files outside the folder, and empty geometry', () => {
+    const missing = check({}, { ...files, exists: () => false });
+    expect(missing).toHaveLength(3);
+    const media = [{ type: 'image' as const, src: 'assets/../../secret.png' }];
+    expect(check({ points: [{ ...pointA, media }, pointB] })).toEqual(['error points[0].media[0].src']);
+    expect(check({}, { ...files, readJson: () => ({}) })).toHaveLength(2);
+  });
+
+  it('finds a background whose size or proportions are wrong', () => {
+    expect(check({}, { ...files, imageSize: () => ({ width: 1, height: 1 }) })).toEqual(['error background']);
+    const projection = { type: 'equirectangular' as const, west: 0, south: 0, east: 10, north: 10 };
+    expect(check({ background: { ...base.background, projection } })).toEqual(['warning background.projection']);
+  });
+});
+
+it('map.schema.json is up to date (run `pnpm schema`)', () => {
+  expect(JSON.parse(readFileSync('map.schema.json', 'utf8'))).toEqual(JSON.parse(JSON.stringify(mapJsonSchema())));
+});
