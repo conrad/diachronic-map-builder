@@ -1,0 +1,104 @@
+{
+  "$schema": "../../map.schema.json",
+  "title": "Feature demo",
+  "description": "An invented island that uses every feature of the format on a plain image.",
+  "background": { "image": "assets/island.svg", "width": 1200, "height": 800, "projection": { "type": "image" } },
+  "timeline": { "start": "1000", "end": "1100", "yearsPerSecond": 10 },
+  "points": [
+    {
+      "id": "harbor",
+      "label": "Harbor",
+      "at": [0.25, 0.6],
+      "start": "1005",
+      "color": "#1f4e79",
+      "labelSide": "bottom",
+      "enter": { "preset": "pop", "ms": 600 },
+      "description": "This point has an image, a sound and a video.\n\nA blank line in the description starts a new paragraph.",
+      "media": [
+        { "type": "image", "src": "assets/island.svg", "alt": "Drawing of the island", "caption": "The island." },
+        { "type": "audio", "src": "assets/bell.wav", "caption": "The harbor bell." },
+        { "type": "video", "src": "assets/lamp.webm", "caption": "The harbor lamp.", "credit": "Made for this demo" }
+      ]
+    },
+    {
+      "id": "tower",
+      "label": "Tower",
+      "at": [0.5, 0.36],
+      "start": "June 1015",
+      "color": "#7a1f1f",
+      "labelSide": "top",
+      "enter": { "preset": "fade", "ms": 900, "easing": "linear" },
+      "ambient": "pulse",
+      "description": "Fades in over real time and pulses while visible."
+    },
+    {
+      "id": "grove",
+      "label": "Grove",
+      "at": [0.69, 0.42],
+      "start": "c. 1030",
+      "end": "1080",
+      "color": "#4c6b2f",
+      "enter": { "preset": "fade", "years": 10 },
+      "exit": { "preset": "fade", "years": 8 },
+      "description": "Fades in and out over timeline years, so scrubbing shows it happen."
+    }
+  ],
+  "edges": [
+    {
+      "id": "harbor-tower",
+      "from": "harbor",
+      "to": "tower",
+      "start": "1020",
+      "label": "Road, drawn over ten years",
+      "color": "#1f4e79",
+      "arrow": true,
+      "enter": { "preset": "draw", "years": 10, "easing": "linear" }
+    },
+    {
+      "id": "tower-grove",
+      "from": "tower",
+      "to": "grove",
+      "start": "1042",
+      "end": "1078",
+      "label": "Timber trade, flowing",
+      "color": "#4c6b2f",
+      "curve": -0.3,
+      "ambient": "flow",
+      "enter": { "preset": "fade" }
+    },
+    {
+      "id": "harbor-grove",
+      "from": "harbor",
+      "to": "grove",
+      "start": "1050",
+      "end": "1075",
+      "label": "Coastal route, dashed",
+      "color": "#7a1f1f",
+      "dashed": true,
+      "curve": -0.35
+    }
+  ],
+  "territories": [
+    {
+      "id": "realm",
+      "label": "The realm",
+      "color": "#1f4e79",
+      "opacity": 0.35,
+      "end": "1090",
+      "keyframes": [
+        { "date": "1010", "geometry": "geometry/realm-small.geojson" },
+        {
+          "date": "1035",
+          "geometry": "geometry/realm-large.geojson",
+          "transition": { "preset": "crossfade", "years": 15 }
+        },
+        {
+          "date": "1065",
+          "geometry": "geometry/realm-large.geojson",
+          "color": "#7a1f1f",
+          "transition": { "preset": "step" }
+        }
+      ]
+    }
+  ]
+}
