@@ -315,7 +315,9 @@
       },
       "additionalProperties": false
     },
-    "points": {
+    "places": {
+      "default": [],
+      "description": "Cities or areas whose points are listed as a column of names beside one dot.",
       "type": "array",
       "items": {
         "type": "object",
@@ -342,7 +344,112 @@
             "items": false,
             "minItems": 2,
             "maxItems": 2,
-            "description": "[longitude, latitude] for equirectangular backgrounds; [x, y] fractions from the top left for image ones."
+            "description": "Where the place dot goes."
+          },
+          "color": {
+            "description": "The dot, and headings of groups without their own color.",
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "column": {
+            "description": "How the names of points in this place are laid out.",
+            "default": {},
+            "type": "object",
+            "properties": {
+              "side": {
+                "default": "right",
+                "description": "Which side of the dot the names go.",
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right",
+                  "below"
+                ]
+              },
+              "at": {
+                "description": "Where the first name goes, in the same space as positions. Omit to center the names on the dot.",
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "additionalProperties": false
+          },
+          "groups": {
+            "default": [],
+            "description": "Headings in the column, in this order. Points name one with `group`; ungrouped points come first.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                  "description": "Unique within the place."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Heading shown above the names in this group."
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Unique across all points, edges and territories in the map."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "description": "Required unless the point has a place, which supplies it when omitted.",
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
           },
           "start": {
             "anyOf": [
@@ -416,6 +523,23 @@
               {
                 "type": "string"
               }
+            ]
+          },
+          "place": {
+            "description": "Place id. The point is listed by name in that place's column instead of drawn as a marker at `at`.",
+            "type": "string"
+          },
+          "group": {
+            "description": "Id of a group declared by the place. Its name is listed under that heading.",
+            "type": "string"
+          },
+          "marker": {
+            "default": "dot",
+            "description": "\"star\" marks an event: a star instead of a dot, or a star before the name in a place column.",
+            "type": "string",
+            "enum": [
+              "dot",
+              "star"
             ]
           },
           "description": {
@@ -576,7 +700,6 @@
         "required": [
           "id",
           "label",
-          "at",
           "start"
         ],
         "additionalProperties": false

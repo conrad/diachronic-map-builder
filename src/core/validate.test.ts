@@ -52,7 +52,30 @@ describe('parseMap', () => {
       expect.stringMatching(/^edges\[0\]\.enter: set either ms or years/),
     ]);
   });
+
+  it('fills a missing position from the place', () => {
+    const { map } = parseMap({
+      ...base,
+      places: [city],
+      points: [pointA, { ...pointB, at: undefined, place: 'city' }],
+    });
+    expect(map?.points[1]?.at).toEqual([0.5, 0.4]);
+  });
+
+  it('finds an unknown place', () => {
+    expect(problems({ places: [city], points: [pointA, { ...pointB, at: undefined, place: 'nowhere' }] })).toEqual([
+      expect.stringMatching(/^points\[1\]\.place: There is no place with id "nowhere"/),
+    ]);
+  });
+
+  it('finds a point with neither a position nor a place', () => {
+    expect(problems({ points: [pointA, { ...pointB, at: undefined }] })).toEqual([
+      expect.stringMatching(/^points\[1\]\.at: /),
+    ]);
+  });
 });
+
+const city = { id: 'city', label: 'City', at: [0.5, 0.4] as [number, number], groups: [{ id: 'east', label: 'East' }] };
 
 describe('checkMap', () => {
   it('accepts the fixture', () => {
@@ -62,6 +85,29 @@ describe('checkMap', () => {
   it('finds broken references and duplicate ids', () => {
     expect(check({ edges: [{ ...edge, to: 'nowhere' }] })).toEqual(['error edges[0].to']);
     expect(check({ edges: [{ ...edge, id: 'a' }] })).toEqual(['error edges[0].id']);
+  });
+
+  it('finds groups the place does not declare, and groups without a place', () => {
+    const places = [city];
+    expect(check({ places, points: [pointA, { ...pointB, place: 'city', group: 'east' }] })).toEqual([]);
+    expect(check({ places, points: [pointA, { ...pointB, place: 'city', group: 'west' }] })).toEqual([
+      'error points[1].group',
+    ]);
+    expect(check({ places, points: [pointA, { ...pointB, group: 'east' }] })).toEqual(['error points[1].group']);
+  });
+
+  it('finds place ids that clash with other ids', () => {
+    expect(check({ places: [{ ...city, id: 'a' }] })).toEqual(['error places[0].id']);
+    expect(
+      check({
+        places: [{ ...city, groups: [...city.groups, { id: 'east', label: 'Again' }] }],
+      }),
+    ).toEqual(['error places[0].groups[1].id']);
+  });
+
+  it('finds places off the map', () => {
+    expect(check({ places: [{ ...city, at: [2, 0.5] }] })).toEqual(['error places[0].at']);
+    expect(check({ places: [{ ...city, column: { at: [0.5, -1] } }] })).toEqual(['error places[0].column.at']);
   });
 
   it('finds impossible and invisible lifetimes', () => {

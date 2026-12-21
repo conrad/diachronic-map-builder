@@ -30,25 +30,135 @@
     "end": "2000",
     "yearsPerSecond": 10
   },
+  "panel": {
+    "incoming": "Shaped by",
+    "outgoing": "Shaped"
+  },
+  "places": [
+    {
+      "id": "city",
+      "label": "Port City",
+      "at": [0.23, 0.56],
+      "color": "#f2c14e",
+      "column": {
+        "side": "right",
+        "at": [0.28, 0.3]
+      },
+      "groups": [
+        {
+          "id": "old-town",
+          "label": "Old Town",
+          "color": "#ff8a5c"
+        },
+        {
+          "id": "docks",
+          "label": "The Docks",
+          "color": "#5cb8ff"
+        }
+      ]
+    },
+    {
+      "id": "town",
+      "label": "Hill Town",
+      "at": [0.72, 0.73],
+      "color": "#b39ddb"
+    }
+  ],
   "points": [
     {
       "id": "north-shore",
       "label": "North Shore",
-      "at": [0.4, 0.3],
+      "at": [0.66, 0.2],
       "start": "1970",
       "description": "The first settlement on the island.\n\n## Roots\n\nFishing families arrived here before the harbor existed."
     },
     {
       "id": "harbor",
       "label": "Harbor",
-      "at": [0.6, 0.6],
+      "at": [0.6, 0.55],
       "start": "1975"
+    },
+    {
+      "id": "lou-pemba",
+      "label": "Lou Pemba",
+      "start": "1975",
+      "place": "city",
+      "color": "#f2c14e",
+      "description": "Listed before the groups because no group is set."
+    },
+    {
+      "id": "ada-reyes",
+      "label": "Ada Reyes",
+      "start": "1972",
+      "place": "city",
+      "group": "old-town",
+      "color": "#ff8a5c"
+    },
+    {
+      "id": "the-lanterns",
+      "label": "The Lanterns",
+      "start": "1978",
+      "place": "city",
+      "group": "docks",
+      "color": "#5cb8ff"
+    },
+    {
+      "id": "bo-marsh",
+      "label": "Bo Marsh",
+      "start": "1981",
+      "place": "city",
+      "group": "old-town",
+      "color": "#ff8a5c"
+    },
+    {
+      "id": "cass-oduya",
+      "label": "Cass Oduya",
+      "start": "1984",
+      "place": "city",
+      "group": "docks",
+      "color": "#5cb8ff"
+    },
+    {
+      "id": "first-festival",
+      "label": "First harbor festival",
+      "start": "1986",
+      "place": "city",
+      "group": "old-town",
+      "color": "#ff8a5c",
+      "marker": "star"
+    },
+    {
+      "id": "dee-and-the-tide",
+      "label": "Dee and the Tide",
+      "start": "1991",
+      "place": "city",
+      "group": "docks",
+      "color": "#5cb8ff"
+    },
+    {
+      "id": "mira-holt",
+      "label": "Mira Holt",
+      "start": "1980",
+      "place": "town",
+      "color": "#b39ddb"
+    },
+    {
+      "id": "jon-ferris",
+      "label": "Jon Ferris",
+      "start": "1993",
+      "place": "town",
+      "color": "#b39ddb"
+    },
+    {
+      "id": "great-storm",
+      "label": "Great storm",
+      "at": [0.8, 0.4],
+      "start": "1988",
+      "marker": "star",
+      "color": "#e5484d",
+      "labelSide": "top"
     }
   ],
-  "panel": {
-    "incoming": "Shaped by",
-    "outgoing": "Shaped"
-  },
   "edges": [
     {
       "id": "north-to-harbor",
@@ -59,6 +169,14 @@
       "arrow": true,
       "description": "Boats carried goods from the north shore into the harbor.",
       "source": "https://example.com/trade-routes"
+    },
+    {
+      "id": "bo-to-dee",
+      "from": "bo-marsh",
+      "to": "dee-and-the-tide",
+      "start": "1991",
+      "color": "#35d6a4",
+      "label": "Mentored"
     }
   ]
 }

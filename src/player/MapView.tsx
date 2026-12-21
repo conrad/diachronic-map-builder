@@ -1,5 +1,24 @@
-import { type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { edgeGeometry, formatSpan, type MapPoint, type Position, type Scene, toPixels } from '../core/index.ts';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  edgeGeometry,
+  formatSpan,
+  type MapPoint,
+  type Place,
+  type PlaceRow,
+  type Position,
+  placeRows,
+  type Scene,
+  toPixels,
+} from '../core/index.ts';
 import type { LoadedMap } from './loadMap.ts';
 
 /** Screen position of the background's top-left corner, and screen pixels per background pixel. */
@@ -96,6 +115,17 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
   };
   const positions = new Map(map.points.map((point) => [point.id, toScreen(point.at)]));
   const markerRadius = new Map(map.points.map((point) => [point.id, radiusOf(point)]));
+  const visuals = new Map(scene.points.map(({ point, visual }) => [point.id, visual]));
+  const columns = layOutPlaces(map.places, placeRows(map, new Set(visuals.keys())), toScreen);
+  // Edges meet a listed name at its inner end, beside the place dot.
+  for (const column of columns) {
+    for (const row of column.rows) {
+      if (row.kind !== 'point') continue;
+      positions.set(row.id, column.positions.get(row.id) as Position);
+      markerRadius.set(row.id, 0);
+    }
+  }
+  const pointsById = new Map(map.points.map((point) => [point.id, point]));
 
   return (
     <div className="map">
@@ -143,6 +173,9 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
           ))}
         </g>
         {/* Edges and points are placed in screen space so they keep their size at any zoom. */}
+        {columns.map((column) => (
+          <PlaceDot key={column.place.id} column={column} visuals={visuals} />
+        ))}
         {scene.edges.map(({ edge, visual }) => {
           const { path, tip, angle } = edgeGeometry(
             positions.get(edge.from) as Position,
@@ -171,17 +204,35 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
             </g>
           );
         })}
-        {scene.points.map(({ point, visual }) => (
-          <Marker
-            key={point.id}
-            point={point}
-            at={positions.get(point.id) as Position}
-            visual={visual}
-            thumbnail={thumbnailOf(point, url)}
-            selected={point.id === selectedId}
-            onSelect={() => onSelect(point.id)}
-          />
-        ))}
+        {scene.points.map(({ point, visual }) =>
+          point.place ? null : (
+            <Marker
+              key={point.id}
+              point={point}
+              at={positions.get(point.id) as Position}
+              visual={visual}
+              thumbnail={thumbnailOf(point, url)}
+              selected={point.id === selectedId}
+              onSelect={() => onSelect(point.id)}
+            />
+          ),
+        )}
+        {columns.map((column) =>
+          column.rows.map((row) =>
+            row.kind === 'heading' ? (
+              <Heading key={row.id} row={row} column={column} />
+            ) : (
+              <NameRow
+                key={row.id}
+                point={pointsById.get(row.id) as MapPoint}
+                column={column}
+                visual={visuals.get(row.id) as PointVisual}
+                selected={row.id === selectedId}
+                onSelect={() => onSelect(row.id)}
+              />
+            ),
+          ),
+        )}
         {inspector && <g transform={`translate(${current.x} ${current.y}) scale(${current.k})`}>{inspector}</g>}
       </svg>
       <div className="zoom">
@@ -196,6 +247,177 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
   );
 }
 
+const ROW_HEIGHT = 14;
+const HEADING_GAP = 5;
+/** From the place dot to the names, when the column has no position of its own. */
+const DOT_GAP = 16;
+/** From the inner end of a row, where its leader line stops, to its text. */
+const NAME_GAP = 5;
+
+type PointVisual = Scene['points'][number]['visual'];
+type Side = Place['column']['side'];
+
+/**
+ * Screen position of each row's inner end, where its leader line and edges stop. The first row's is `anchor`, and
+ * the rest follow downwards, with extra space above each heading after the first row.
+ */
+export function rowPositions(
+  rows: readonly PlaceRow[],
+  anchor: Position,
+  _side: Side,
+  rowHeight = ROW_HEIGHT,
+  headingGap = HEADING_GAP,
+): Map<string, Position> {
+  const result = new Map<string, Position>();
+  let y = anchor[1];
+  rows.forEach((row, i) => {
+    if (i > 0) y += rowHeight + (row.kind === 'heading' ? headingGap : 0);
+    result.set(row.id, [anchor[0], y]);
+  });
+  return result;
+}
+
+interface Column {
+  place: Place;
+  dot: Position;
+  side: Side;
+  rows: PlaceRow[];
+  positions: Map<string, Position>;
+}
+
+function layOutPlaces(
+  places: readonly Place[],
+  rowsByPlace: Map<string, PlaceRow[]>,
+  toScreen: (position: Position) => Position,
+): Column[] {
+  return places.flatMap((place) => {
+    const rows = rowsByPlace.get(place.id);
+    if (!rows) return [];
+    const dot = toScreen(place.at);
+    const { side } = place.column;
+    let anchor: Position;
+    if (place.column.at) anchor = toScreen(place.column.at);
+    else if (side === 'below') anchor = [dot[0], dot[1] + DOT_GAP];
+    else {
+      const height = [...rowPositions(rows, [0, 0], side).values()].at(-1)?.[1] ?? 0;
+      anchor = [dot[0] + (side === 'right' ? DOT_GAP : -DOT_GAP), dot[1] - height / 2];
+    }
+    return { place, dot, side, rows, positions: rowPositions(rows, anchor, side) };
+  });
+}
+
+/** Where a row's text goes relative to its inner end, and how it is aligned. */
+function textPlacement(side: Side) {
+  if (side === 'right') return { x: NAME_GAP, y: 0, textAnchor: 'start' as const };
+  if (side === 'left') return { x: -NAME_GAP, y: 0, textAnchor: 'end' as const };
+  return { x: 0, y: ROW_HEIGHT / 2, textAnchor: 'middle' as const };
+}
+
+/** A smooth line that leaves the dot along the column's direction and arrives level with the row. */
+function leaderPath([x0, y0]: Position, [x1, y1]: Position, side: Side): string {
+  if (side === 'below') return `M${x0} ${y0}C${x0} ${y0 + (y1 - y0) * 0.4} ${x1} ${y0 + (y1 - y0) * 0.5} ${x1} ${y1}`;
+  return `M${x0} ${y0}C${x0 + (x1 - x0) * 0.4} ${y0} ${x0 + (x1 - x0) * 0.5} ${y1} ${x1} ${y1}`;
+}
+
+/** The place dot and the leader lines from it to each name, drawn under edges and names. */
+function PlaceDot({ column, visuals }: { column: Column; visuals: Map<string, PointVisual> }) {
+  const { place, dot, side, rows, positions } = column;
+  return (
+    <g className="place" data-id={place.id}>
+      {rows.map((row) =>
+        row.kind === 'point' ? (
+          <path
+            key={row.id}
+            className="lead"
+            d={leaderPath(dot, positions.get(row.id) as Position, side)}
+            stroke={row.color}
+            opacity={0.4 * (visuals.get(row.id)?.opacity ?? 1)}
+          />
+        ) : null,
+      )}
+      <circle cx={dot[0]} cy={dot[1]} r={4.5} fill={place.color ?? '#7a1f1f'} className="place-dot" />
+    </g>
+  );
+}
+
+function Heading({ row, column }: { row: PlaceRow; column: Column }) {
+  const [x, y] = column.positions.get(row.id) as Position;
+  const text = textPlacement(column.side);
+  return (
+    <text
+      className="area"
+      x={x + text.x}
+      y={y + text.y}
+      textAnchor={text.textAnchor}
+      dominantBaseline="central"
+      fill={row.color}
+    >
+      {row.label.toUpperCase()}
+    </text>
+  );
+}
+
+interface NameRowProps {
+  point: MapPoint;
+  column: Column;
+  visual: PointVisual;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+/** A point listed by name in its place's column. It grows from its inner end, so `pop` still works. */
+function NameRow({ point, column, visual, selected, onSelect }: NameRowProps) {
+  const at = column.positions.get(point.id) as Position;
+  const text = textPlacement(column.side);
+  return (
+    <g
+      className={`name${selected ? ' selected' : ''}`}
+      data-id={point.id}
+      transform={`translate(${at.join(' ')}) scale(${visual.scale})`}
+      opacity={visual.opacity}
+      {...selectable(point, selected, onSelect)}
+    >
+      <text {...text} dominantBaseline="central">
+        {point.marker === 'star' && (
+          <tspan className="star" fill={point.color}>
+            ★{' '}
+          </tspan>
+        )}
+        {point.label}
+      </text>
+    </g>
+  );
+}
+
+/** Button behavior shared by markers and names. */
+function selectable(point: MapPoint, selected: boolean, onSelect: () => void) {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': `${point.label}, ${formatSpan(point.start, point.end)}`,
+    'aria-pressed': selected,
+    onClick: (event: MouseEvent) => {
+      event.stopPropagation();
+      onSelect();
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      onSelect();
+    },
+  };
+}
+
+/** A five-pointed star with the given outer radius, pointing up. */
+function starPath(radius: number): string {
+  const corners = Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 ? radius * 0.45 : radius;
+    const angle = (Math.PI * i) / 5 - Math.PI / 2;
+    return `${(r * Math.cos(angle)).toFixed(2)} ${(r * Math.sin(angle)).toFixed(2)}`;
+  });
+  return `M${corners.join('L')}Z`;
+}
+
 const radiusOf = (point: MapPoint) => (point.media.some((item) => item.type === 'image') ? 17 : 7);
 
 function thumbnailOf(point: MapPoint, url: LoadedMap['url']): string | null {
@@ -206,7 +428,7 @@ function thumbnailOf(point: MapPoint, url: LoadedMap['url']): string | null {
 interface MarkerProps {
   point: MapPoint;
   at: Position;
-  visual: Scene['points'][number]['visual'];
+  visual: PointVisual;
   thumbnail: string | null;
   selected: boolean;
   onSelect: () => void;
@@ -223,29 +445,24 @@ function Marker({ point, at, visual, thumbnail, selected, onSelect }: MarkerProp
   }[point.labelSide] as { x: number; y: number; textAnchor: 'start' | 'middle' | 'end' };
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: SVG has no button element.
     <g
       className={`marker ambient-${point.ambient}`}
       data-id={point.id}
       transform={`translate(${at.join(' ')}) scale(${visual.scale})`}
       opacity={visual.opacity}
-      role="button"
-      tabIndex={0}
-      aria-label={`${point.label}, ${formatSpan(point.start, point.end)}`}
-      aria-pressed={selected}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        onSelect();
-      }}
+      {...selectable(point, selected, onSelect)}
     >
-      <circle className="pulse" r={radius} fill={point.color} />
+      {point.marker === 'star' ? (
+        <path className="pulse" d={starPath(radius)} fill={point.color} />
+      ) : (
+        <circle className="pulse" r={radius} fill={point.color} />
+      )}
       {selected && <circle r={radius + 5} className="selection" stroke={point.color} />}
-      <circle r={radius} fill={point.color} className="dot" />
+      {point.marker === 'star' ? (
+        <path d={starPath(radius)} fill={point.color} className="dot" />
+      ) : (
+        <circle r={radius} fill={point.color} className="dot" />
+      )}
       {thumbnail && (
         <image
           href={thumbnail}

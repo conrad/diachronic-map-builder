@@ -192,6 +192,53 @@ h3 {
   animation: pulse 2s ease-out infinite;
 }
 
+.place {
+  pointer-events: none;
+}
+
+.place .lead {
+  fill: none;
+  stroke-width: 1;
+}
+
+.place-dot {
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+
+.name {
+  cursor: pointer;
+  outline: none;
+}
+
+.name text,
+text.area {
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.name text {
+  font: 12px var(--sans);
+  fill: var(--ink);
+}
+
+.name.selected text,
+.name:focus-visible text {
+  font-weight: 700;
+}
+
+.name:focus-visible text {
+  text-decoration: underline;
+}
+
+text.area {
+  font: 700 10px var(--sans);
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+
 @keyframes pulse {
   from {
     opacity: 0.6;

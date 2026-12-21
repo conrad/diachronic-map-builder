@@ -1,0 +1,41 @@
+import { startOf } from './dates.ts';
+import type { DiachronicMap, MapPoint } from './schema.ts';
+
+/** One line in a place's column: a group heading or a point's name. */
+export interface PlaceRow {
+  kind: 'heading' | 'point';
+  /** The point id, or `<place id>/<group id>` for a heading, so it never clashes with a point. */
+  id: string;
+  label: string;
+  color: string;
+}
+
+const DEFAULT_COLOR = '#7a1f1f';
+
+/**
+ * The rows of each place's column, keyed by place id. Ungrouped points come first, then each group in declared
+ * order under its heading. Points are in order of arrival, then declared order. Places with nothing visible are
+ * left out, and so are groups.
+ */
+export function placeRows(map: DiachronicMap, visible: ReadonlySet<string>): Map<string, PlaceRow[]> {
+  const order = new Map(map.points.map((point, i) => [point.id, i]));
+  const byArrival = (a: MapPoint, b: MapPoint) =>
+    startOf(a.start) - startOf(b.start) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
+  const row = (point: MapPoint): PlaceRow => ({ kind: 'point', id: point.id, label: point.label, color: point.color });
+
+  const result = new Map<string, PlaceRow[]>();
+  for (const place of map.places) {
+    const here = map.points.filter((point) => point.place === place.id && visible.has(point.id)).sort(byArrival);
+    if (!here.length) continue;
+    const declared = new Set(place.groups.map((group) => group.id));
+    const rows = here.filter((point) => !point.group || !declared.has(point.group)).map(row);
+    for (const group of place.groups) {
+      const members = here.filter((point) => point.group === group.id);
+      if (!members.length) continue;
+      const color = group.color ?? place.color ?? DEFAULT_COLOR;
+      rows.push({ kind: 'heading', id: `${place.id}/${group.id}`, label: group.label, color }, ...members.map(row));
+    }
+    result.set(place.id, rows);
+  }
+  return result;
+}

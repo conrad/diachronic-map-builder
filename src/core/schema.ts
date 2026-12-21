@@ -84,8 +84,17 @@ const lifetime = {
 const point = z.strictObject({
   id,
   label: z.string().min(1),
-  at: position,
+  at: position.optional().describe('Required unless the point has a place, which supplies it when omitted.'),
   ...lifetime,
+  place: z
+    .string()
+    .optional()
+    .describe("Place id. The point is listed by name in that place's column instead of drawn as a marker at `at`."),
+  group: z.string().optional().describe('Id of a group declared by the place. Its name is listed under that heading.'),
+  marker: z
+    .enum(['dot', 'star'])
+    .default('dot')
+    .describe('"star" marks an event: a star instead of a dot, or a star before the name in a place column.'),
   description: z.string().optional().describe('Plain text for the detail panel. A blank line starts a new paragraph.'),
   media: z.array(media).default([]).describe('The first image doubles as the marker thumbnail.'),
   color: color.default('#7a1f1f'),
@@ -122,6 +131,32 @@ const edge = z.strictObject({
   enter: animation(keysOf(edgePresets), 'draw', 900),
   exit: animation(keysOf(edgePresets), 'fade', 400),
   ambient: z.enum(['none', 'flow']).default('none').describe('"flow" moves dashes from `from` to `to`.'),
+});
+
+const place = z.strictObject({
+  id,
+  label: z.string().min(1),
+  at: position.describe('Where the place dot goes.'),
+  color: color.optional().describe('The dot, and headings of groups without their own color.'),
+  column: z
+    .strictObject({
+      side: z.enum(['left', 'right', 'below']).default('right').describe('Which side of the dot the names go.'),
+      at: position
+        .optional()
+        .describe('Where the first name goes, in the same space as positions. Omit to center the names on the dot.'),
+    })
+    .prefault({})
+    .describe('How the names of points in this place are laid out.'),
+  groups: z
+    .array(
+      z.strictObject({
+        id: id.describe('Unique within the place.'),
+        label: z.string().min(1).describe('Heading shown above the names in this group.'),
+        color: color.optional(),
+      }),
+    )
+    .default([])
+    .describe('Headings in the column, in this order. Points name one with `group`; ungrouped points come first.'),
 });
 
 const transitionPresets = ['step', 'crossfade'] as const;
@@ -223,7 +258,7 @@ const theme = z
   })
   .describe('Overrides the player colors and fonts for this map. Omit it for the default look.');
 
-export const mapSchema = z.strictObject({
+const mapObject = z.strictObject({
   $schema: z.string().optional(),
   title: z.string().min(1),
   description: z.string().optional(),
@@ -252,14 +287,44 @@ export const mapSchema = z.strictObject({
     })
     .optional()
     .describe('Section headings for the detail panel. Omit for a single Connections list.'),
+  places: z
+    .array(place)
+    .default([])
+    .describe('Cities or areas whose points are listed as a column of names beside one dot.'),
   points: z.array(point).default([]),
   edges: z.array(edge).default([]),
   territories: z.array(territory).default([]),
 });
 
+type Point = z.output<typeof point>;
+
+// A point in a place may leave out `at`; it takes the place's, so every parsed point has a position.
+export const mapSchema = mapObject.transform((map, ctx) => {
+  const placeAt = new Map(map.places.map((place) => [place.id, place.at]));
+  let ok = true;
+  const points = map.points.map((point, i) => {
+    const fromPlace = point.place === undefined ? undefined : placeAt.get(point.place);
+    if (point.place !== undefined && !fromPlace) {
+      ok = false;
+      const ids = [...placeAt.keys()].join(', ');
+      ctx.addIssue({
+        code: 'custom',
+        path: ['points', i, 'place'],
+        message: `There is no place with id "${point.place}". Place ids: ${ids || '(none)'}`,
+      });
+    } else if (!point.at && !fromPlace) {
+      ok = false;
+      ctx.addIssue({ code: 'custom', path: ['points', i, 'at'], message: 'Give the point a position or a place.' });
+    }
+    return { ...point, at: (point.at ?? fromPlace) as Position };
+  });
+  return ok ? { ...map, points: points as (Omit<Point, 'at'> & { at: Position })[] } : z.NEVER;
+});
+
 export type DiachronicMap = z.output<typeof mapSchema>;
 export type MapPoint = DiachronicMap['points'][number];
 export type MapEdge = DiachronicMap['edges'][number];
+export type Place = DiachronicMap['places'][number];
 export type Territory = DiachronicMap['territories'][number];
 export type Background = DiachronicMap['background'];
 export type Media = MapPoint['media'][number];

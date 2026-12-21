@@ -53,19 +53,40 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
   });
   checkIds();
 
+  map.places.forEach((place, i) => {
+    const path = `places[${i}]`;
+    checkPosition(`${path}.at`, place.id, place.at);
+    if (place.column.at) checkPosition(`${path}.column.at`, place.id, place.column.at);
+    const groups = new Set<string>();
+    place.groups.forEach((group, j) => {
+      if (groups.has(group.id))
+        add('error', `${path}.groups[${j}].id`, `"${place.id}" already has a group "${group.id}".`);
+      groups.add(group.id);
+    });
+  });
+
   map.points.forEach((point, i) => {
     const path = `points[${i}]`;
     checkLifetime(path, point);
-    const [x, y] = toPixels(background, point.at);
-    if (x < 0 || y < 0 || x > background.width || y > background.height) {
-      add(
-        'error',
-        `${path}.at`,
-        `"${point.id}" at [${point.at.join(', ')}] is outside the background.`,
-        background.projection.type === 'equirectangular'
-          ? 'Positions are [longitude, latitude], in that order.'
-          : 'Positions are [x, y] fractions between 0 and 1.',
-      );
+    checkPosition(`${path}.at`, point.id, point.at);
+    if (point.group !== undefined) {
+      const place = map.places.find((p) => p.id === point.place);
+      if (!place) {
+        add(
+          'error',
+          `${path}.group`,
+          `"${point.id}" has a group but no place.`,
+          'Groups belong to a place; set `place`.',
+        );
+      } else if (!place.groups.some((group) => group.id === point.group)) {
+        const ids = place.groups.map((group) => group.id).join(', ');
+        add(
+          'error',
+          `${path}.group`,
+          `The place "${place.id}" has no group "${point.group}".`,
+          `Its groups: ${ids || '(none)'}`,
+        );
+      }
     }
     point.media.forEach((item, j) => {
       if (item.src.startsWith('assets/')) checkFile(`${path}.media[${j}].src`, item.src);
@@ -156,13 +177,27 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
 
   function checkIds() {
     const seen = new Map<string, string>();
-    for (const kind of ['points', 'edges', 'territories'] as const) {
+    for (const kind of ['points', 'edges', 'territories', 'places'] as const) {
       map[kind].forEach(({ id }, i) => {
         const path = `${kind}[${i}].id`;
         const earlier = seen.get(id);
         if (earlier) add('error', path, `The id "${id}" is already used at ${earlier}.`);
         else seen.set(id, path);
       });
+    }
+  }
+
+  function checkPosition(path: string, id: string, at: [number, number]) {
+    const [x, y] = toPixels(background, at);
+    if (x < 0 || y < 0 || x > background.width || y > background.height) {
+      add(
+        'error',
+        path,
+        `"${id}" at [${at.join(', ')}] is outside the background.`,
+        background.projection.type === 'equirectangular'
+          ? 'Positions are [longitude, latitude], in that order.'
+          : 'Positions are [x, y] fractions between 0 and 1.',
+      );
     }
   }
 
