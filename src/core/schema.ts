@@ -303,7 +303,10 @@ const pace = z
       .number()
       .positive()
       .describe('How many points may arrive per second of playback before it slows down.'),
-    minYearsPerSecond: z.number().positive().describe('The slowest playback may go, however busy the years.'),
+    minYearsPerSecond: z
+      .number()
+      .min(0.01, 'minYearsPerSecond must be at least 0.01 years per second, or playback would take forever')
+      .describe('The slowest playback may go, however busy the years. At least 0.01.'),
     pauseMs: z.number().min(0).default(3000).describe('How long playback pauses at the start of each chapter.'),
   })
   .describe(

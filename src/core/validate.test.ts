@@ -53,6 +53,16 @@ describe('parseMap', () => {
     ]);
   });
 
+  it('refuses a pace so slow that playback would never end', () => {
+    const timeline = { ...base.timeline, pace: { arrivalsPerSecond: 1, minYearsPerSecond: 0.001 } };
+    expect(problems({ timeline })).toEqual([
+      expect.stringMatching(/^timeline\.pace\.minYearsPerSecond: .*at least 0\.01/),
+    ]);
+    expect(problems({ timeline: { ...timeline, pace: { arrivalsPerSecond: 1, minYearsPerSecond: 0.01 } } })).toEqual(
+      [],
+    );
+  });
+
   it('fills a missing position from the place', () => {
     const { map } = parseMap({
       ...base,

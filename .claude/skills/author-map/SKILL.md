@@ -58,15 +58,57 @@ pnpm territory import --map <name> --id rome-100bce --year "100 BCE" --where "SU
 - To make a line arrive as its destination appears, give it an earlier `start` and a `draw` lasting the difference.
 - `pulse` and `flow` draw the eye constantly. Use them on one or two items, such as a trade route.
 
-## Chapters and pace
+## Places, cards and chapters
 
+All of this is optional. `maps/places-demo` uses each piece.
+
+**Places.** When many points share one city or area, such as dozens of artists in one borough, give the place one dot
+and list its points as a column of names. Add `places` entries with an `at`, then give each point a `place`. A point
+with a `place` may omit `at`. Use plain points when each one has its own spot on the map.
+- `column.side` is `left`, `right` or `below` the dot. `column.at` is where the first name goes, in the same space as
+  positions; leave it out to center the names on the dot. Set both so columns don't cover each other or the coast, then
+  check with `pnpm frames` and `pnpm frames --size 390x844`. Below 640 pixels of map width a place draws as a circle with a
+  count, and tapping it opens the list.
+- `groups` on a place adds headings in the column. A point picks one with `group`. Ungrouped points come first.
+- `marker: "star"` shows an event as a star rather than a dot.
+
+**Arrival cards.** `enter: { "preset": "card" }` shows a card with the name and first image when a point arrives. It
+lasts 3500 ms unless you set `ms`. `card` is up to two short lines under the name, such as `["Rapper, Queens", "Debut 1994"]`.
+Cards show only while playing, so they never appear in `pnpm frames`.
+
+**Focus edges.** In a dense influence map, give the influence edges `visibility: "focus"`. They are drawn only when
+the `to` point arrives during play, and while either end is selected. A `focus` edge shows whenever both ends are on the
+map and either is selected. Its own `start` and `end` are not consulted for selection, so give influence edges a
+`start` at or after both points' starts. Give edges a `label`, `description` and `source` so the panel can explain
+them; `source` is a link only when it starts with `https://`. Set `panel.incoming` and `panel.outgoing` to split
+Connections into two headed lists.
+
+**Milestones.** `parent` on a point makes it a milestone of another point, such as an album of an artist. It is listed
+in the parent's panel and drawn only while the parent is selected. A milestone can't have a milestone, and doesn't
+count as an arrival for pace.
+
+**Dimming.** See Dates for `dim`. Write a reason that can be checked, such as no releases or chart entries since that
+date, because the panel shows it as fact.
+
+**Chapters and pace.**
 - `timeline.chapters` splits a long story into sections, each with a `title`, a `start` and a sentence or two of
   `text`. List them in date order. Playback pauses at each chapter start (except one at the timeline's start) so
-  people can read it, and viewers can jump between chapters.
+  people can read it, and viewers can jump between chapters. Real-time animations already under way freeze during the
+  pause and finish after it.
 - `timeline.pace` slows playback where points arrive close together, so each arrival is seen. `yearsPerSecond`
   becomes the top speed. Start with `arrivalsPerSecond` around 1 and a `minYearsPerSecond` that keeps the busiest
-  stretch moving, then check the total running time with `playLength` (exported from `src/core`). Milestones don't
-  count as arrivals.
+  stretch moving (at least 0.01). `pauseMs` is the pause at each chapter, 3000 by default.
+- `pnpm validate` prints the play time for any map with `pace` or `chapters`, and `playLength` (exported from
+  `src/core`) gives the same number. Adjust `pace` until it is the length you want. Milestones don't count as arrivals.
+
+**Themes.** `theme` changes colors (`page`, `ink`, `muted`, `rule`, `accent`, `stage`, `panel`) and `fonts` (`body`,
+`display`, as CSS stacks) for one map. To bundle a font, put the file in `assets/` and list it in `theme.fontFiles`
+with a `family`, `src`, and optional `weight` and `style`, then use that family in `fonts`. Bundle only fonts whose
+license allows it, such as OFL fonts, and keep the license file next to them. Omit `theme` for the default look.
+
+**Narrow backgrounds.** Some equirectangular images are drawn with the horizontal scale shrunk by cos(latitude), such
+as a map made at 38 degrees. Set `background.standardParallel` to that latitude, and size the image to
+`(east - west) * cos(parallel) * pixels per degree` wide. Without it, positions land too far apart.
 
 ## Media and facts
 

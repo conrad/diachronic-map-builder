@@ -7,16 +7,16 @@ TypeScript core works out what is visible at a given moment, and a React + SVG p
 
 ## Commands
 
-| Command                                  | What it does                                                                            |
-| ---------------------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm check`                             | Typecheck, lint, unit tests and map validation. Runs on every commit.                   |
-| `pnpm fix`                               | Formats and applies safe lint fixes.                                                    |
-| `pnpm frames --map <name> --at "52 BCE"` | Renders PNGs to `.frames/`. Read them to see what you changed.                          |
-| `pnpm smoke`                             | Builds the site and uses it in a real browser.                                          |
-| `pnpm validate [map] [--json]`           | Checks maps only.                                                                       |
-| `pnpm territory list\|import`            | Gets borders from historical-basemaps or a GeoJSON file.                                |
-| `pnpm schema`                            | Regenerates `map.schema.json`.                                                          |
-| `pnpm dev`                               | The player, with a coordinate inspector. Opens maps at `?map=<name>&t=<axis position>`. |
+| Command                                  | What it does                                                                             |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm check`                             | Typecheck, lint, unit tests and map validation. Runs on every commit.                    |
+| `pnpm fix`                               | Formats and applies safe lint fixes.                                                     |
+| `pnpm frames --map <name> --at "52 BCE"` | Renders PNGs to `.frames/`. Read them to see what you changed. `--size WxH` for a phone. |
+| `pnpm smoke`                             | Builds the site and uses it in a real browser.                                           |
+| `pnpm validate [map] [--json]`           | Checks maps only, and prints the play time of maps with `pace` or `chapters`.            |
+| `pnpm territory list\|import`            | Gets borders from historical-basemaps or a GeoJSON file.                                 |
+| `pnpm schema`                            | Regenerates `map.schema.json`.                                                           |
+| `pnpm dev`                               | The player, with a coordinate inspector. Opens maps at `?map=<name>&t=<axis position>`.  |
 
 Every command reads maps from `DIACHRONIC_MAPS`, an absolute path to a folder of map folders (default: `maps/` here), so
 another repo can keep its own. `pnpm build` writes to `DIACHRONIC_OUT` (default: `dist`).
@@ -32,7 +32,7 @@ another repo can keep its own. `pnpm build` writes to `DIACHRONIC_OUT` (default:
   - `validate.ts` has the checks a schema can't express.
 - `src/player/`: draws the scene and handles input.
 - `scripts/`: command-line tools, run directly by Node.
-- `maps/<name>/`: `map.json`, `geometry/*.geojson`, `assets/`. `feature-demo` uses every feature.
+- `maps/<name>/`: `map.json`, `geometry/*.geojson`, `assets/`. `feature-demo` uses the core features, and `places-demo` shows places, arrival cards, focus edges, milestones, dimming, chapters and a theme.
 
 ## Rules that are easy to break
 

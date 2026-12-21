@@ -366,8 +366,8 @@
             },
             "minYearsPerSecond": {
               "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "The slowest playback may go, however busy the years."
+              "minimum": 0.01,
+              "description": "The slowest playback may go, however busy the years. At least 0.01."
             },
             "pauseMs": {
               "default": 3000,
