@@ -159,6 +159,10 @@ const placesSteps: Record<string, () => Promise<void>> = {
     const panel = page.getByRole('complementary');
     await page.locator('.place-circle[data-id=city]').click();
     await panel.getByRole('heading', { name: 'Port City' }).waitFor();
+    // The timeline stays usable under the sheet, with a slider tall enough for a finger.
+    const slider = page.getByRole('slider', { name: 'Date' });
+    assert.ok(await slider.isVisible(), 'the date slider shows while the panel is open');
+    assert.ok(((await slider.boundingBox())?.height ?? 0) >= 44, 'the date slider is at least 44 pixels tall');
     await panel.getByRole('button', { name: 'Ada Reyes' }).click();
     await panel.getByRole('heading', { name: 'Ada Reyes' }).waitFor();
     await page.setViewportSize({ width: 1400, height: 900 });
