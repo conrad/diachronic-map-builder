@@ -9,8 +9,16 @@ export function paragraphs(text: string): Paragraph[] {
     .split(/\n\s*\n/)
     .map((block) => block.trim())
     .filter(Boolean)
-    .map((block): Paragraph => {
-      const heading = /^##\s+(\S.*)$/s.exec(block)?.[1];
-      return heading ? { kind: 'heading', text: heading } : { kind: 'text', text: block };
+    .flatMap((block): Paragraph[] => {
+      const [first, ...rest] = block.split('\n');
+      const heading = /^##[^\S\n]+(\S.*)$/.exec(first ?? '')?.[1];
+      if (!heading) return [{ kind: 'text', text: block }];
+      const body = rest.join('\n').trim();
+      return body
+        ? [
+            { kind: 'heading', text: heading.trim() },
+            { kind: 'text', text: body },
+          ]
+        : [{ kind: 'heading', text: heading.trim() }];
     });
 }

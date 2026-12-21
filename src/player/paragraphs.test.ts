@@ -16,3 +16,14 @@ it('returns one text block when there are no headings', () => {
 it('treats an empty ## line as text', () => {
   expect(paragraphs('##')).toEqual([{ kind: 'text', text: '##' }]);
 });
+
+it('keeps heading text to its own line', () => {
+  expect(paragraphs('## Roots\nBody line')).toEqual([
+    { kind: 'heading', text: 'Roots' },
+    { kind: 'text', text: 'Body line' },
+  ]);
+});
+
+it('treats ## alone on a line as text even with more lines', () => {
+  expect(paragraphs('##\nfoo')).toEqual([{ kind: 'text', text: '##\nfoo' }]);
+});
