@@ -111,13 +111,30 @@ if (hasFeatureDemo) Object.assign(steps, featureSteps);
 // These steps use places-demo.
 const placesSteps: Record<string, () => Promise<void>> = {
   'an arrival card shows while playing': () =>
-    // Mira Holt arrives in 1980, half a second after this.
+    // Mira Holt arrives in 1980, about a second after this, and playback pauses there for a chapter.
     withPage('?map=places-demo&t=1979', async (page) => {
       await mapReady(page);
       assert.equal(await page.locator('.card').count(), 0, 'no card while paused');
       await page.getByRole('button', { name: 'Play' }).click();
-      await page.locator('.card').first().waitFor({ timeout: 5000 });
-      await page.locator('[data-id=north-shore-to-mira-holt]').waitFor({ timeout: 5000 });
+      await page.locator('.card').first().waitFor({ timeout: 8000 });
+      await page.locator('[data-id=north-shore-to-mira-holt]').waitFor({ timeout: 8000 });
+    }),
+
+  'next chapter moves to the chapter start': () =>
+    withPage('?map=places-demo&t=1975', async (page) => {
+      await mapReady(page);
+      await page.getByRole('heading', { name: 'Beginnings' }).waitFor();
+      await page.getByRole('button', { name: 'Next chapter' }).click();
+      await page.getByRole('heading', { name: 'The town wakes' }).waitFor();
+      assert.match(await page.locator('.date').innerText(), /1980/);
+      await page.getByRole('button', { name: 'Next chapter' }).click();
+      assert.equal(
+        await page.getByRole('button', { name: 'Next chapter' }).isDisabled(),
+        true,
+        'no chapter after the last',
+      );
+      await page.getByRole('button', { name: 'Previous chapter' }).click();
+      assert.match(await page.locator('.date').innerText(), /1980/);
     }),
 
   'selecting fades unrelated items': () =>

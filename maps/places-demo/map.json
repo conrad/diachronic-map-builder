@@ -28,7 +28,31 @@
   "timeline": {
     "start": "1970",
     "end": "2000",
-    "yearsPerSecond": 2
+    "yearsPerSecond": 2,
+    "pace": {
+      "arrivalsPerSecond": 0.5,
+      "minYearsPerSecond": 0.5
+    },
+    "chapters": [
+      {
+        "id": "chapter-beginnings",
+        "title": "Beginnings",
+        "start": "1970",
+        "text": "The north shore settles and the first players gather in the city."
+      },
+      {
+        "id": "chapter-the-town-wakes",
+        "title": "The town wakes",
+        "start": "1980",
+        "text": "A second scene grows up in the hill town while the city keeps going."
+      },
+      {
+        "id": "chapter-after-the-storm",
+        "title": "After the storm",
+        "start": "1988",
+        "text": "The great storm scatters people, and new groups form from what is left."
+      }
+    ]
   },
   "panel": {
     "incoming": "Shaped by",

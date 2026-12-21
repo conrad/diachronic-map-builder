@@ -10,16 +10,17 @@ Settled in December 2026. Single user, no accounts, no backend.
 | Borders are imported and copied into the map                     | Agents can't draw borders from memory, and a copy can't change when the dataset does.                      |
 | Animations use real time or timeline time                        | Arrivals should look the same at any speed; a 30-year conquest should take 30 years.                       |
 | SVG                                                              | Sharp, easy to click and inspect, and fast enough for hundreds of items.                                   |
+| Pace is derived from arrival density, with pauses at chapters    | Authors set a rate, not a speed per period, so adding points keeps it right. Pauses give time to read.     |
 
 ## How real-time animations stay deterministic
 
 `sceneAt` takes the playback speed and converts milliseconds to years with it. At 15 years per second, a 400 ms fade
-covers 6 years. When paused the speed is 0, so the fade has no length and the item is simply there.
+covers 6 years. When paused the speed is 0, so the fade has no length and the item is simply there. With a `pace`,
+the player passes the speed at the current time, so a fade takes 400 ms in a slow stretch and in a fast one.
 
 ## Left for v2
 
 - **Shape morphing:** borders that slide from one outline to the next instead of crossfading.
-- **Variable playback speed:** slower through busy periods, faster through quiet ones.
 - Image or texture fills for territories.
 - Points that move along a path.
 - Camera movement over time.

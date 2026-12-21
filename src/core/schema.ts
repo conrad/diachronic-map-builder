@@ -290,6 +290,26 @@ const theme = z
   })
   .describe('Overrides the player colors and fonts for this map. Omit it for the default look.');
 
+const chapter = z.strictObject({
+  id,
+  title: z.string().min(1).describe('Shown above the timeline while the chapter lasts.'),
+  start: date.describe('The chapter runs from the beginning of this date until the next chapter starts.'),
+  text: z.string().describe('A sentence or two shown under the title.'),
+});
+
+const pace = z
+  .strictObject({
+    arrivalsPerSecond: z
+      .number()
+      .positive()
+      .describe('How many points may arrive per second of playback before it slows down.'),
+    minYearsPerSecond: z.number().positive().describe('The slowest playback may go, however busy the years.'),
+    pauseMs: z.number().min(0).default(3000).describe('How long playback pauses at the start of each chapter.'),
+  })
+  .describe(
+    'Slows playback where arrivals bunch up: speed is arrivalsPerSecond spread over the arrivals within a year either side, between minYearsPerSecond and yearsPerSecond. Omit for a constant speed.',
+  );
+
 const mapObject = z.strictObject({
   $schema: z.string().optional(),
   title: z.string().min(1),
@@ -299,7 +319,18 @@ const mapObject = z.strictObject({
   timeline: z.strictObject({
     start: date,
     end: date,
-    yearsPerSecond: z.number().positive().default(10).describe('Playback speed.'),
+    yearsPerSecond: z
+      .number()
+      .positive()
+      .default(10)
+      .describe('Playback speed. With pace, the fastest speed, used where nothing arrives.'),
+    chapters: z
+      .array(chapter)
+      .default([])
+      .describe(
+        'Sections of the story, in date order. Playback pauses at each one (for pace.pauseMs, 3 seconds by default) to show its text.',
+      ),
+    pace: pace.optional(),
   }),
   panel: z
     .strictObject({
@@ -357,6 +388,7 @@ export type DiachronicMap = z.output<typeof mapSchema>;
 export type MapPoint = DiachronicMap['points'][number];
 export type MapEdge = DiachronicMap['edges'][number];
 export type Place = DiachronicMap['places'][number];
+export type Chapter = DiachronicMap['timeline']['chapters'][number];
 export type Territory = DiachronicMap['territories'][number];
 export type Background = DiachronicMap['background'];
 export type Media = MapPoint['media'][number];

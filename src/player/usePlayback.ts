@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { type DiachronicMap, type PlaybackState, step } from '../core/index.ts';
 
-/** The current axis position, kept in the `t` URL parameter whenever it is at rest. */
-export function usePlayback(start: number, end: number, yearsPerSecond: number) {
+/**
+ * The current axis position, kept in the `t` URL parameter whenever it is at rest. Playback follows the map's pace
+ * and pauses at chapter starts; seeking cancels a pause.
+ */
+export function usePlayback(map: DiachronicMap, start: number, end: number) {
   // The very end belongs to the following year, so stop just short of it.
   const last = end - 1e-6;
   const clamp = (value: number) => Math.min(last, Math.max(start, value));
@@ -10,8 +14,7 @@ export function usePlayback(start: number, end: number, yearsPerSecond: number) 
     return t !== null && Number.isFinite(Number(t)) ? clamp(Number(t)) : start;
   });
   const [playing, setPlayingState] = useState(false);
-  const timeRef = useRef(time);
-  timeRef.current = time;
+  const stateRef = useRef<PlaybackState>({ time, pauseLeft: 0 });
 
   useEffect(() => {
     if (!playing) return;
@@ -20,14 +23,14 @@ export function usePlayback(start: number, end: number, yearsPerSecond: number) 
       // A background tab delivers no frames; resume from where it stopped rather than leaping ahead.
       const elapsed = Math.min(0.1, Math.max(0, now - previous) / 1000);
       previous = now;
-      const next = Math.min(last, timeRef.current + elapsed * yearsPerSecond);
-      timeRef.current = next;
-      setTime(next);
-      if (next === last) setPlayingState(false);
+      const next = step(map, stateRef.current, elapsed, last);
+      stateRef.current = next;
+      setTime(next.time);
+      if (next.time >= last && next.pauseLeft === 0) setPlayingState(false);
       else frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, last, yearsPerSecond]);
+  }, [playing, last, map]);
 
   useEffect(() => {
     if (playing) return;
@@ -42,11 +45,18 @@ export function usePlayback(start: number, end: number, yearsPerSecond: number) 
 
   const setPlaying = useCallback(
     (next: boolean) => {
-      if (next && timeRef.current >= last) setTime(start);
+      if (next && stateRef.current.time >= last) {
+        stateRef.current = { time: start, pauseLeft: 0 };
+        setTime(start);
+      }
       setPlayingState(next);
     },
     [start, last],
   );
-  const seek = (value: number) => setTime(clamp(value));
+  const seek = (value: number) => {
+    const t = clamp(value);
+    stateRef.current = { time: t, pauseLeft: 0 };
+    setTime(t);
+  };
   return { time, playing, seek, setPlaying };
 }

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { endOf, focusOf, formatTime, sceneAt, startOf } from '../core/index.ts';
+import { chapterAt, endOf, focusOf, formatTime, sceneAt, speedAt, startOf } from '../core/index.ts';
+import { ChapterStrip } from './ChapterStrip.tsx';
 import { DetailPanel } from './DetailPanel.tsx';
 import { Inspector } from './Inspector.tsx';
 import type { LoadedMap } from './loadMap.ts';
@@ -43,11 +44,13 @@ export function Player(loaded: LoadedMap) {
   const { map, url } = loaded;
   const start = startOf(map.timeline.start);
   const end = endOf(map.timeline.end);
-  const { time, playing, seek, setPlaying } = usePlayback(start, end, map.timeline.yearsPerSecond);
+  const { time, playing, seek, setPlaying } = usePlayback(map, start, end);
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(location.search).get('select'));
   const [inspecting, setInspecting] = useState(false);
 
-  const scene = useMemo(() => sceneAt(map, time, playing ? map.timeline.yearsPerSecond : 0), [map, time, playing]);
+  // The local speed, so real-time animations look the same however fast this stretch plays. It stays the same during
+  // a chapter pause, so anything arriving at the chapter start animates once the pause ends.
+  const scene = useMemo(() => sceneAt(map, time, playing ? speedAt(map, time) : 0), [map, time, playing]);
   // A point that has left the map takes its panel with it.
   const selected = scene.points.find(({ point }) => point.id === selectedId)?.point;
   const focus = useMemo(() => focusOf(map, scene, selected?.id ?? null), [map, scene, selected]);
@@ -122,6 +125,9 @@ export function Player(loaded: LoadedMap) {
         )}
         {map.background.credit && <small className="map-credit">{map.background.credit}</small>}
       </div>
+      {map.timeline.chapters.length > 0 && (
+        <ChapterStrip chapters={map.timeline.chapters} current={chapterAt(map, time)} onSeek={seek} />
+      )}
       <Timeline
         start={start}
         end={end}
@@ -131,6 +137,7 @@ export function Player(loaded: LoadedMap) {
         marks={map.points.flatMap((point) =>
           point.parent ? [] : { id: point.id, time: startOf(point.start), color: point.color },
         )}
+        chapters={map.timeline.chapters.map((chapter) => ({ id: chapter.id, time: startOf(chapter.start) }))}
         onSeek={seek}
         onPlayingChange={setPlaying}
       />

@@ -285,9 +285,103 @@
         },
         "yearsPerSecond": {
           "default": 10,
-          "description": "Playback speed.",
+          "description": "Playback speed. With pace, the fastest speed, used where nothing arrives.",
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "chapters": {
+          "description": "Sections of the story, in date order. Playback pauses at each one (for pace.pauseMs, 3 seconds by default) to show its text.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "description": "Unique across all points, edges and territories in the map."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Shown above the timeline while the chapter lasts."
+              },
+              "start": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "year": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                      },
+                      "month": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "approx": {
+                        "description": "Displays as \"c.\"",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "year"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "The chapter runs from the beginning of this date until the next chapter starts."
+              },
+              "text": {
+                "type": "string",
+                "description": "A sentence or two shown under the title."
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "start",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pace": {
+          "type": "object",
+          "properties": {
+            "arrivalsPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How many points may arrive per second of playback before it slows down."
+            },
+            "minYearsPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The slowest playback may go, however busy the years."
+            },
+            "pauseMs": {
+              "default": 3000,
+              "description": "How long playback pauses at the start of each chapter.",
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "arrivalsPerSecond",
+            "minYearsPerSecond"
+          ],
+          "additionalProperties": false,
+          "description": "Slows playback where arrivals bunch up: speed is arrivalsPerSecond spread over the arrivals within a year either side, between minYearsPerSecond and yearsPerSecond. Omit for a constant speed."
         }
       },
       "required": [

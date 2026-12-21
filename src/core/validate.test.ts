@@ -105,6 +105,20 @@ describe('checkMap', () => {
     ).toEqual(['error places[0].groups[1].id']);
   });
 
+  it('finds chapters out of date order or outside the timeline', () => {
+    const one = { id: 'one', title: 'One', start: '50 BCE', text: 'First.' };
+    const two = { id: 'two', title: 'Two', start: '10 CE', text: 'Second.' };
+    const timeline = base.timeline;
+    expect(check({ timeline: { ...timeline, chapters: [one, two] } })).toEqual([]);
+    expect(check({ timeline: { ...timeline, chapters: [two, one] } })).toEqual(['error timeline.chapters[1].start']);
+    expect(check({ timeline: { ...timeline, chapters: [one, { ...two, start: '200 CE' }] } })).toEqual([
+      'warning timeline.chapters[1].start',
+    ]);
+    expect(check({ timeline: { ...timeline, chapters: [one, { ...two, id: 'a' }] } })).toEqual([
+      'error timeline.chapters[1].id',
+    ]);
+  });
+
   it('finds places off the map', () => {
     expect(check({ places: [{ ...city, at: [2, 0.5] }] })).toEqual(['error places[0].at']);
     expect(check({ places: [{ ...city, column: { at: [0.5, -1] } }] })).toEqual(['error places[0].column.at']);

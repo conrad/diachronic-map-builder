@@ -58,6 +58,16 @@ pnpm territory import --map <name> --id rome-100bce --year "100 BCE" --where "SU
 - To make a line arrive as its destination appears, give it an earlier `start` and a `draw` lasting the difference.
 - `pulse` and `flow` draw the eye constantly. Use them on one or two items, such as a trade route.
 
+## Chapters and pace
+
+- `timeline.chapters` splits a long story into sections, each with a `title`, a `start` and a sentence or two of
+  `text`. List them in date order. Playback pauses at each chapter start (except one at the timeline's start) so
+  people can read it, and viewers can jump between chapters.
+- `timeline.pace` slows playback where points arrive close together, so each arrival is seen. `yearsPerSecond`
+  becomes the top speed. Start with `arrivalsPerSecond` around 1 and a `minYearsPerSecond` that keeps the busiest
+  stretch moving, then check the total running time with `playLength` (exported from `src/core`). Milestones don't
+  count as arrivals.
+
 ## Media and facts
 
 - Put files in `assets/` and refer to them as `assets/<file>`. `https://` URLs also work, and YouTube and Vimeo

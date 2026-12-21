@@ -5,11 +5,13 @@ interface Props {
   label: string;
   playing: boolean;
   marks: { id: string; time: number; color: string }[];
+  /** Axis positions of chapter starts, drawn as taller ticks. */
+  chapters?: { id: string; time: number }[];
   onSeek: (time: number) => void;
   onPlayingChange: (playing: boolean) => void;
 }
 
-export function Timeline({ start, end, time, label, playing, marks, onSeek, onPlayingChange }: Props) {
+export function Timeline({ start, end, time, label, playing, marks, chapters = [], onSeek, onPlayingChange }: Props) {
   const span = end - start;
   return (
     <footer className="timeline">
@@ -30,6 +32,15 @@ export function Timeline({ start, end, time, label, playing, marks, onSeek, onPl
             .filter((mark) => mark.time >= start && mark.time <= end)
             .map((mark) => (
               <i key={mark.id} style={{ left: `${((mark.time - start) / span) * 100}%`, background: mark.color }} />
+            ))}
+          {chapters
+            .filter((chapter) => chapter.time >= start && chapter.time <= end)
+            .map((chapter) => (
+              <i
+                key={chapter.id}
+                className="chapter-tick"
+                style={{ left: `${((chapter.time - start) / span) * 100}%` }}
+              />
             ))}
         </div>
         <input

@@ -53,6 +53,22 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
   });
   checkIds();
 
+  timeline.chapters.forEach((chapter, i) => {
+    const path = `timeline.chapters[${i}]`;
+    const start = startOf(chapter.start);
+    const previous = timeline.chapters[i - 1];
+    if (previous && start <= startOf(previous.start)) {
+      add(
+        'error',
+        `${path}.start`,
+        `"${chapter.id}" starts no later than "${previous.id}" before it.`,
+        'List chapters in date order, each starting after the one before.',
+      );
+    } else if (start < timelineStart || start >= timelineEnd) {
+      add('warning', `${path}.start`, `"${chapter.id}" starts outside the timeline, so playback never reaches it.`);
+    }
+  });
+
   map.places.forEach((place, i) => {
     const path = `places[${i}]`;
     checkPosition(`${path}.at`, place.id, place.at);
@@ -223,6 +239,12 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
         else seen.set(id, path);
       });
     }
+    timeline.chapters.forEach(({ id }, i) => {
+      const path = `timeline.chapters[${i}].id`;
+      const earlier = seen.get(id);
+      if (earlier) add('error', path, `The id "${id}" is already used at ${earlier}.`);
+      else seen.set(id, path);
+    });
   }
 
   function checkPosition(path: string, id: string, at: [number, number]) {
