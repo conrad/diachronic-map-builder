@@ -34,6 +34,8 @@ const map = fixtureMap({
     edge('a-b', 'a', 'b', '10 CE'),
     edge('c-a', 'c', 'a', '10 CE', { visibility: 'focus' }),
     edge('a-late', 'a', 'late', '90 CE'),
+    // A focus edge is in no scene while paused, so only the other end decides.
+    edge('a-late-focus', 'a', 'late', '10 CE', { visibility: 'focus' }),
     edge('b-c', 'b', 'c', '10 CE'),
   ],
 });
@@ -44,6 +46,8 @@ describe('focusOf', () => {
   it('returns null with nothing selected', () => {
     expect(focusOf(map, scene, null)).toBeNull();
     expect(focusOf(map, scene, 'nowhere')).toBeNull();
+    // A milestone is not something a selection focuses on.
+    expect(focusOf(map, scene, 'a-home')).toBeNull();
   });
 
   it('collects edges in both directions', () => {
@@ -55,6 +59,7 @@ describe('focusOf', () => {
   it('ignores edges to points not on the map', () => {
     const focus = focusOf(map, scene, 'a');
     expect(focus?.edges.some((e) => e.id === 'a-late')).toBe(false);
+    expect(focus?.edges.some((e) => e.id === 'a-late-focus')).toBe(false);
     expect(focus?.related.has('late')).toBe(false);
     // Once it appears, it counts.
     const later = focusOf(map, sceneAt(map, startOf({ year: 91 })), 'a');

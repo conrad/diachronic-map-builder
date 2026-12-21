@@ -12,11 +12,12 @@ export interface Focus {
 }
 
 /**
- * The focus for a selected point, or null when nothing (or something other than a point) is selected. Pure, like
+ * The focus for a selected point, or null when nothing, a milestone, or something other than a point is selected. Pure, like
  * `sceneAt`. An `always` edge counts only while it is in the scene; a `focus` edge counts whenever both its ends are.
  */
 export function focusOf(map: DiachronicMap, scene: Scene, selectedId: string | null): Focus | null {
-  if (selectedId === null || !map.points.some((point) => point.id === selectedId)) return null;
+  const selected = map.points.find((point) => point.id === selectedId);
+  if (!selected || selected.parent) return null;
   const onMap = new Map(scene.points.map(({ point }) => [point.id, point]));
   const inScene = new Set(scene.edges.map(({ edge }) => edge.id));
   const edges = map.edges.filter((edge) => {
@@ -27,7 +28,7 @@ export function focusOf(map: DiachronicMap, scene: Scene, selectedId: string | n
   });
   const milestones = scene.points.map(({ point }) => point).filter((point) => point.parent === selectedId);
   const related = new Set([
-    selectedId,
+    selected.id,
     ...edges.flatMap((edge) => [edge.from, edge.to]),
     ...milestones.map((m) => m.id),
   ]);
