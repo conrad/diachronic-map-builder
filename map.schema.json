@@ -60,6 +60,12 @@
                   "type": "number",
                   "minimum": -90,
                   "maximum": 90
+                },
+                "standardParallel": {
+                  "description": "Degrees of latitude. Declares that the image's horizontal scale was multiplied by cos(standardParallel), so a map drawn at 38 degrees is narrower than the bounds suggest.",
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 90
                 }
               },
               "required": [
@@ -98,6 +104,101 @@
         "projection"
       ],
       "additionalProperties": false
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "colors": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Page background.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "ink": {
+              "description": "Main text.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "muted": {
+              "description": "Secondary text.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "rule": {
+              "description": "Lines and borders.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "accent": {
+              "description": "Highlights and selection.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "stage": {
+              "description": "Behind the map image.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "panel": {
+              "description": "Background of the detail panel.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "fonts": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "description": "CSS font-family for text.",
+              "type": "string"
+            },
+            "display": {
+              "description": "CSS font-family for titles and labels.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "fontFiles": {
+          "description": "Font files in the map folder, loaded for use in fonts.body and fonts.display.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "family": {
+                "type": "string",
+                "minLength": 1
+              },
+              "src": {
+                "type": "string",
+                "pattern": "^assets\\/"
+              },
+              "weight": {
+                "description": "CSS font-weight, such as \"400\" or \"400 700\".",
+                "type": "string"
+              },
+              "style": {
+                "type": "string",
+                "enum": [
+                  "normal",
+                  "italic"
+                ]
+              }
+            },
+            "required": [
+              "family",
+              "src"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Overrides the player colors and fonts for this map. Omit it for the default look."
     },
     "timeline": {
       "type": "object",

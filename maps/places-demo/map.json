@@ -1,0 +1,31 @@
+{
+  "$schema": "../../map.schema.json",
+  "title": "Places demo",
+  "description": "A small dark-themed map that shows the places, cards and chapters features.",
+  "background": {
+    "image": "assets/island.svg",
+    "width": 1200,
+    "height": 800,
+    "projection": { "type": "image" }
+  },
+  "theme": {
+    "colors": {
+      "page": "#0d0d10",
+      "ink": "#f4f1ea",
+      "muted": "#9a968d",
+      "rule": "#34343e",
+      "accent": "#35d6a4",
+      "stage": "#1b1b21",
+      "panel": "#16161b"
+    },
+    "fonts": {
+      "body": "system-ui, sans-serif",
+      "display": "Georgia, serif"
+    }
+  },
+  "timeline": { "start": "1970", "end": "2000", "yearsPerSecond": 10 },
+  "points": [
+    { "id": "north-shore", "label": "North Shore", "at": [0.4, 0.3], "start": "1970" },
+    { "id": "harbor", "label": "Harbor", "at": [0.6, 0.6], "start": "1975" }
+  ]
+}

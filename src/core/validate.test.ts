@@ -108,6 +108,29 @@ describe('checkMap', () => {
     const projection = { type: 'equirectangular' as const, west: 0, south: 0, east: 10, north: 10 };
     expect(check({ background: { ...base.background, projection } })).toEqual(['warning background.projection']);
   });
+
+  it('reports a theme font file that is missing', () => {
+    const issues = checkMap(fixtureMap({ theme: { fontFiles: [{ family: 'X', src: 'assets/x.woff2' }] } }), {
+      ...files,
+      exists: (file) => file !== 'assets/x.woff2',
+    });
+    expect(issues.map(({ severity, path }) => `${severity} ${path}`)).toEqual(['error theme.fontFiles[0].src']);
+  });
+
+  it('accepts a background narrowed by its standard parallel', () => {
+    const width = Math.round(59 * Math.cos((38 * Math.PI) / 180) * 20);
+    const projection = { type: 'equirectangular' as const, west: -10, south: 30, east: 49, north: 56 };
+    const background = { ...base.background, width, height: 520 };
+    const io = { ...files, imageSize: () => ({ width, height: 520 }) };
+    const points = [
+      { ...pointA, at: [0, 40] as [number, number] },
+      { ...pointB, at: [10, 45] as [number, number] },
+    ];
+    expect(
+      check({ points, background: { ...background, projection: { ...projection, standardParallel: 38 } } }, io),
+    ).toEqual([]);
+    expect(check({ points, background: { ...background, projection } }, io)).toEqual(['warning background.projection']);
+  });
 });
 
 it('map.schema.json is up to date (run `pnpm schema`)', () => {

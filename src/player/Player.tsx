@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { endOf, formatTime, sceneAt, startOf } from '../core/index.ts';
 import { DetailPanel } from './DetailPanel.tsx';
@@ -6,6 +7,37 @@ import type { LoadedMap } from './loadMap.ts';
 import { MapView } from './MapView.tsx';
 import { Timeline } from './Timeline.tsx';
 import { usePlayback } from './usePlayback.ts';
+
+const themeVariables = {
+  page: '--paper',
+  ink: '--ink',
+  muted: '--muted',
+  rule: '--rule',
+  accent: '--accent',
+  stage: '--stage',
+  panel: '--panel',
+} as const;
+
+function themeStyle(theme: LoadedMap['map']['theme']): CSSProperties | undefined {
+  if (!theme) return undefined;
+  const style: Record<string, string> = {};
+  for (const [key, variable] of Object.entries(themeVariables)) {
+    const value = theme.colors?.[key as keyof typeof themeVariables];
+    if (value) style[variable] = value;
+  }
+  if (theme.fonts?.body) style['--sans'] = theme.fonts.body;
+  if (theme.fonts?.display) style['--serif'] = theme.fonts.display;
+  return style as CSSProperties;
+}
+
+function fontFaces({ map, url }: LoadedMap): string {
+  return (map.theme?.fontFiles ?? [])
+    .map(
+      (font) =>
+        `@font-face { font-family: ${JSON.stringify(font.family)}; src: url(${JSON.stringify(url(font.src))}); font-weight: ${font.weight ?? 'normal'}; font-style: ${font.style ?? 'normal'}; }`,
+    )
+    .join('\n');
+}
 
 export function Player(loaded: LoadedMap) {
   const { map, url } = loaded;
@@ -39,7 +71,8 @@ export function Player(loaded: LoadedMap) {
   }, [playing, setPlaying]);
 
   return (
-    <div className="player">
+    <div className="player" style={themeStyle(map.theme)}>
+      {map.theme?.fontFiles?.length ? <style>{fontFaces(loaded)}</style> : null}
       <header className="title">
         <h1>{map.title}</h1>
         {map.description && <p>{map.description}</p>}

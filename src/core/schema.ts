@@ -158,6 +158,14 @@ const background = z.strictObject({
       south: z.number().min(-90).max(90),
       east: z.number().min(-180).max(180),
       north: z.number().min(-90).max(90),
+      standardParallel: z
+        .number()
+        .min(0)
+        .lt(90)
+        .optional()
+        .describe(
+          "Degrees of latitude. Declares that the image's horizontal scale was multiplied by cos(standardParallel), so a map drawn at 38 degrees is narrower than the bounds suggest.",
+        ),
     }),
     z.strictObject({
       type: z
@@ -168,11 +176,45 @@ const background = z.strictObject({
   credit: z.string().optional(),
 });
 
+const theme = z
+  .strictObject({
+    colors: z
+      .strictObject({
+        page: color.optional().describe('Page background.'),
+        ink: color.optional().describe('Main text.'),
+        muted: color.optional().describe('Secondary text.'),
+        rule: color.optional().describe('Lines and borders.'),
+        accent: color.optional().describe('Highlights and selection.'),
+        stage: color.optional().describe('Behind the map image.'),
+        panel: color.optional().describe('Background of the detail panel.'),
+      })
+      .optional(),
+    fonts: z
+      .strictObject({
+        body: z.string().optional().describe('CSS font-family for text.'),
+        display: z.string().optional().describe('CSS font-family for titles and labels.'),
+      })
+      .optional(),
+    fontFiles: z
+      .array(
+        z.strictObject({
+          family: z.string().min(1),
+          src: z.string().regex(/^assets\//, 'src is a path starting with "assets/"'),
+          weight: z.string().optional().describe('CSS font-weight, such as "400" or "400 700".'),
+          style: z.enum(['normal', 'italic']).optional(),
+        }),
+      )
+      .optional()
+      .describe('Font files in the map folder, loaded for use in fonts.body and fonts.display.'),
+  })
+  .describe('Overrides the player colors and fonts for this map. Omit it for the default look.');
+
 export const mapSchema = z.strictObject({
   $schema: z.string().optional(),
   title: z.string().min(1),
   description: z.string().optional(),
   background,
+  theme: theme.optional(),
   timeline: z.strictObject({
     start: date,
     end: date,

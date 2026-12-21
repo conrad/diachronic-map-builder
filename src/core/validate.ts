@@ -48,6 +48,9 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
   if (timelineEnd <= timelineStart) add('error', 'timeline.end', 'The timeline ends before it starts.');
 
   checkBackground();
+  map.theme?.fontFiles?.forEach((font, i) => {
+    checkFile(`theme.fontFiles[${i}].src`, font.src);
+  });
   checkIds();
 
   map.points.forEach((point, i) => {
@@ -139,7 +142,8 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
       add('error', 'background.projection', 'east must be greater than west, and north greater than south.');
       return;
     }
-    const stretch = background.width / background.height / ((east - west) / (north - south));
+    const narrowing = Math.cos(((background.projection.standardParallel ?? 0) * Math.PI) / 180);
+    const stretch = background.width / background.height / (((east - west) / (north - south)) * narrowing);
     if (Math.abs(stretch - 1) > 0.02) {
       add(
         'warning',
