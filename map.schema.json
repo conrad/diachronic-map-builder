@@ -296,6 +296,25 @@
       ],
       "additionalProperties": false
     },
+    "panel": {
+      "description": "Section headings for the detail panel. Omit for a single Connections list.",
+      "type": "object",
+      "properties": {
+        "incoming": {
+          "description": "Heading for connections that end at the selected point. Setting this or outgoing splits Connections.",
+          "type": "string"
+        },
+        "outgoing": {
+          "description": "Heading for connections that start at the selected point. Setting this or incoming splits Connections.",
+          "type": "string"
+        },
+        "milestones": {
+          "description": "Heading for the milestones list in the detail panel.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "points": {
       "type": "array",
       "items": {
@@ -657,6 +676,14 @@
           },
           "label": {
             "description": "Listed under Connections in the detail panel of both points.",
+            "type": "string"
+          },
+          "description": {
+            "description": "Shown under this connection in the detail panel.",
+            "type": "string"
+          },
+          "source": {
+            "description": "A URL or citation for the connection. Shown as a link only when it starts with https://.",
             "type": "string"
           },
           "color": {

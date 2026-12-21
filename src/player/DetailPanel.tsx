@@ -1,16 +1,65 @@
-import { formatSpan, type MapEdge, type MapPoint, type Media } from '../core/index.ts';
+import { type DiachronicMap, formatSpan, type MapEdge, type MapPoint, type Media } from '../core/index.ts';
 import { embedUrl } from './embed.ts';
+import { paragraphs } from './paragraphs.ts';
 
 interface Props {
   point: MapPoint;
   links: MapEdge[];
   points: MapPoint[];
+  panel?: DiachronicMap['panel'];
   visibleIds: Set<string>;
   url: (path: string) => string;
   onSelect: (id: string | null) => void;
 }
 
-export function DetailPanel({ point, links, points, visibleIds, url, onSelect }: Props) {
+interface ListProps {
+  point: MapPoint;
+  points: MapPoint[];
+  visibleIds: Set<string>;
+  onSelect: Props['onSelect'];
+}
+
+function ConnectionList({
+  heading,
+  edges,
+  arrows,
+  point,
+  points,
+  visibleIds,
+  onSelect,
+}: ListProps & { heading: string; edges: MapEdge[]; arrows?: boolean }) {
+  if (edges.length === 0) return null;
+  return (
+    <section>
+      <h3>{heading}</h3>
+      <ul>
+        {edges.map((edge) => {
+          const outgoing = edge.from === point.id;
+          const other = points.find((p) => p.id === (outgoing ? edge.to : edge.from));
+          if (!other) return null;
+          return (
+            <li key={edge.id}>
+              <button type="button" disabled={!visibleIds.has(other.id)} onClick={() => onSelect(other.id)}>
+                {arrows ? `${outgoing ? '→' : '←'} ` : ''}
+                {other.label}
+              </button>
+              {edge.label && <span>{edge.label}</span>}
+              {edge.description && <span className="detail">{edge.description}</span>}
+              {edge.source && (
+                <span className="detail">
+                  {edge.source.startsWith('https://') ? <a href={edge.source}>Source</a> : edge.source}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+export function DetailPanel({ point, links, points, panel, visibleIds, url, onSelect }: Props) {
+  const shared = { point, points, visibleIds, onSelect };
   return (
     <aside className="panel" aria-label={point.label} key={point.id}>
       <button type="button" className="close" aria-label="Close" onClick={() => onSelect(null)}>
@@ -18,35 +67,32 @@ export function DetailPanel({ point, links, points, visibleIds, url, onSelect }:
       </button>
       <p className="span">{formatSpan(point.start, point.end)}</p>
       <h2>{point.label}</h2>
-      {point.description?.split(/\n\s*\n/).map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
+      {paragraphs(point.description ?? '').map((block) =>
+        block.kind === 'heading' ? <h3 key={block.text}>{block.text}</h3> : <p key={block.text}>{block.text}</p>,
+      )}
       {point.media.map((item) => (
         <figure key={item.src}>
           <MediaItem item={item} url={url} />
           <Caption item={item} />
         </figure>
       ))}
-      {links.length > 0 && (
-        <section>
-          <h3>Connections</h3>
-          <ul>
-            {links.map((edge) => {
-              const outgoing = edge.from === point.id;
-              const other = points.find((p) => p.id === (outgoing ? edge.to : edge.from));
-              if (!other) return null;
-              return (
-                <li key={edge.id}>
-                  <button type="button" disabled={!visibleIds.has(other.id)} onClick={() => onSelect(other.id)}>
-                    {outgoing ? '→' : '←'} {other.label}
-                  </button>
-                  {edge.label && <span>{edge.label}</span>}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      {links.length > 0 &&
+        (panel?.incoming || panel?.outgoing ? (
+          <>
+            <ConnectionList
+              heading={panel.incoming ?? 'Connections'}
+              edges={links.filter((edge) => edge.to === point.id)}
+              {...shared}
+            />
+            <ConnectionList
+              heading={panel.outgoing ?? 'Connections'}
+              edges={links.filter((edge) => edge.from === point.id && edge.to !== point.id)}
+              {...shared}
+            />
+          </>
+        ) : (
+          <ConnectionList heading="Connections" edges={links} arrows {...shared} />
+        ))}
     </aside>
   );
 }

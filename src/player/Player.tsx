@@ -92,6 +92,7 @@ export function Player(loaded: LoadedMap) {
               .filter(({ edge }) => edge.from === selected.id || edge.to === selected.id)
               .map((e) => e.edge)}
             points={map.points}
+            panel={map.panel}
             visibleIds={new Set(scene.points.map(({ point }) => point.id))}
             url={url}
             onSelect={select}

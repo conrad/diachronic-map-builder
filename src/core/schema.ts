@@ -104,6 +104,11 @@ const edge = z.strictObject({
   to: z.string().describe('Point id.'),
   ...lifetime,
   label: z.string().optional().describe('Listed under Connections in the detail panel of both points.'),
+  description: z.string().optional().describe('Shown under this connection in the detail panel.'),
+  source: z
+    .string()
+    .optional()
+    .describe('A URL or citation for the connection. Shown as a link only when it starts with https://.'),
   color: color.default('#7a1f1f'),
   width: z.number().positive().default(2.5).describe('Screen pixels.'),
   dashed: z.boolean().default(false),
@@ -229,6 +234,24 @@ export const mapSchema = z.strictObject({
     end: date,
     yearsPerSecond: z.number().positive().default(10).describe('Playback speed.'),
   }),
+  panel: z
+    .strictObject({
+      incoming: z
+        .string()
+        .optional()
+        .describe(
+          'Heading for connections that end at the selected point. Setting this or outgoing splits Connections.',
+        ),
+      outgoing: z
+        .string()
+        .optional()
+        .describe(
+          'Heading for connections that start at the selected point. Setting this or incoming splits Connections.',
+        ),
+      milestones: z.string().optional().describe('Heading for the milestones list in the detail panel.'),
+    })
+    .optional()
+    .describe('Section headings for the detail panel. Omit for a single Connections list.'),
   points: z.array(point).default([]),
   edges: z.array(edge).default([]),
   territories: z.array(territory).default([]),

@@ -6,7 +6,9 @@
     "image": "assets/island.svg",
     "width": 1200,
     "height": 800,
-    "projection": { "type": "image" }
+    "projection": {
+      "type": "image"
+    }
   },
   "theme": {
     "colors": {
@@ -23,9 +25,40 @@
       "display": "Georgia, serif"
     }
   },
-  "timeline": { "start": "1970", "end": "2000", "yearsPerSecond": 10 },
+  "timeline": {
+    "start": "1970",
+    "end": "2000",
+    "yearsPerSecond": 10
+  },
   "points": [
-    { "id": "north-shore", "label": "North Shore", "at": [0.4, 0.3], "start": "1970" },
-    { "id": "harbor", "label": "Harbor", "at": [0.6, 0.6], "start": "1975" }
+    {
+      "id": "north-shore",
+      "label": "North Shore",
+      "at": [0.4, 0.3],
+      "start": "1970",
+      "description": "The first settlement on the island.\n\n## Roots\n\nFishing families arrived here before the harbor existed."
+    },
+    {
+      "id": "harbor",
+      "label": "Harbor",
+      "at": [0.6, 0.6],
+      "start": "1975"
+    }
+  ],
+  "panel": {
+    "incoming": "Shaped by",
+    "outgoing": "Shaped"
+  },
+  "edges": [
+    {
+      "id": "north-to-harbor",
+      "from": "north-shore",
+      "to": "harbor",
+      "start": "1976",
+      "label": "Trade route",
+      "arrow": true,
+      "description": "Boats carried goods from the north shore into the harbor.",
+      "source": "https://example.com/trade-routes"
+    }
   ]
 }
