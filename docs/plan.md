@@ -22,3 +22,7 @@
 - [x] M2-08: Chapters and variable pace
 - [x] M2-09: Phone layout (needs M2-04, M2-06)
 - [x] M2-10: Document the new features (needs M2-09)
+
+## M3: Review follow-ups
+
+- [ ] M3-01: Fix the minor review findings in [followups](followups.md)
