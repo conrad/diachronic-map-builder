@@ -53,14 +53,15 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
 ### Task 0: Branch, install, plan file
 
 **Files:**
+
 - Create: `docs/plan.md`
 
 - [ ] **Step 1:** Run `git switch -c places-and-chapters`, then `df -h /`, then
-  `pnpm install && pnpm exec playwright install chromium`. Expect about 400 MB of downloads in total.
+      `pnpm install && pnpm exec playwright install chromium`. Expect about 400 MB of downloads in total.
 - [ ] **Step 2:** Run `pnpm check && pnpm smoke`. Expect every line to start with `ok`, which gives a baseline.
-  Then run `pnpm frames --map roman-expansion --count 3` and keep the PNGs from `.frames/` for later comparison.
+      Then run `pnpm frames --map roman-expansion --count 3` and keep the PNGs from `.frames/` for later comparison.
 - [ ] **Step 3:** Create `docs/plan.md`. It needs `## M1: First version`, with one ticked task per feature commit
-  in `git log`, starting at `a4e50ec` and running through `b0712ee`. Then add `## M2: Features for the hip hop
+      in `git log`, starting at `a4e50ec` and running through `b0712ee`. Then add `## M2: Features for the hip hop
   map`, with one unticked task per task below:
 
   ```
@@ -80,9 +81,11 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
 ### Task 1: Maps from another folder (M2-01)
 
 **Files:**
+
 - Modify: `scripts/lib.ts`, `vite.config.ts`, `src/player/loadMap.ts`, `scripts/smoke.ts`, `CLAUDE.md`
 
 **Interfaces:**
+
 - Produces: the environment variable `DIACHRONIC_MAPS`, an absolute path to a folder of map folders, defaulting to
   `<builder>/maps`. Every command honors it: `dev`, `build`, `validate`, `frames` and `smoke`. `pnpm build` also
   honors `DIACHRONIC_OUT`, the output folder, defaulting to `dist`. The `hip-hop-map` plan relies on both.
@@ -90,13 +93,13 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
 - [ ] **Step 1:** In `scripts/lib.ts`, set `MAPS = process.env.DIACHRONIC_MAPS ? resolve(process.env.DIACHRONIC_MAPS)
   : join(ROOT, 'maps')`.
 - [ ] **Step 2:** In `vite.config.ts`, alias `/@maps` to the same folder, and add it to `server.fs.allow` along with
-  the root. Set `build.outDir` from `DIACHRONIC_OUT`.
+      the root. Set `build.outDir` from `DIACHRONIC_OUT`.
 - [ ] **Step 3:** In `loadMap.ts`, change both globs to `/@maps/*/...`. Change the `files[...]` lookup key and the
-  `split('/')[2]` name extraction to match the new prefix. Use `pnpm dev` to check that the keys Vite returns for
-  an aliased glob really start with `/@maps/`.
+      `split('/')[2]` name extraction to match the new prefix. Use `pnpm dev` to check that the keys Vite returns for
+      an aliased glob really start with `/@maps/`.
 - [ ] **Step 4:** In `smoke.ts`, run the feature-specific steps only when their map is present. Look for
-  `mapNames().includes('feature-demo')`, and for `places-demo` later. "The index lists every map" and "every map
-  renders" always run.
+      `mapNames().includes('feature-demo')`, and for `places-demo` later. "The index lists every map" and "every map
+      renders" always run.
 - [ ] **Step 5:** Verify. Copy `maps/feature-demo` to a scratch folder `S`, then run:
 
   ```
@@ -109,16 +112,18 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
   Expect `ok maps/feature-demo`, a PNG, a built site, and smoke `ok` lines. Then run plain `pnpm check && pnpm smoke`
   and expect it unchanged.
 - [ ] **Step 6:** Document both variables in the `CLAUDE.md` commands section. Tick M2-01 and commit with the
-  message "Serve maps from any folder".
+      message "Serve maps from any folder".
 
 ### Task 2: Per-map themes (M2-02)
 
 **Files:**
+
 - Modify: `src/core/schema.ts`, `src/player/Player.tsx`, `src/player/styles.css`, `src/core/validate.ts`
 - Test: `src/core/validate.test.ts`
 - Create: `maps/places-demo/` with `map.json` and `assets/` (copy `island.svg` from `feature-demo`)
 
 **Interfaces:**
+
 - Produces: `map.theme`, optional, with the shape below. Every color uses the existing `color` regex.
 
   ```
@@ -136,45 +141,47 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
   by `cos(standardParallel)`. The hip hop map uses 38.
 
 - [ ] **Step 1:** Write the failing test `validate.test.ts` "reports a theme font file that is missing". Use
-  `fixtureMap({ theme: { fontFiles: [{ family: 'X', src: 'assets/x.woff2' }] } })` with a `files.exists` that
-  returns false. Expect one error at path `theme.fontFiles[0].src`.
-  Also write "accepts a background narrowed by its standard parallel". An equirectangular background of 59° × 26°
-  with `standardParallel: 38`, at width `round(59 * cos(38°) * 20)` and height `26 * 20`, gives no proportion
-  warning. Without `standardParallel` it gives the existing warning.
+      `fixtureMap({ theme: { fontFiles: [{ family: 'X', src: 'assets/x.woff2' }] } })` with a `files.exists` that
+      returns false. Expect one error at path `theme.fontFiles[0].src`.
+      Also write "accepts a background narrowed by its standard parallel". An equirectangular background of 59° × 26°
+      with `standardParallel: 38`, at width `round(59 * cos(38°) * 20)` and height `26 * 20`, gives no proportion
+      warning. Without `standardParallel` it gives the existing warning.
 - [ ] **Step 2:** Run `pnpm test`. Expect it to fail on the unknown keys `theme` and `standardParallel`.
 - [ ] **Step 3:** Add `theme` and `standardParallel` to the schema. Add the font-file check to `checkMap` using the
-  existing `checkFile`, and adjust the proportion check.
+      existing `checkFile`, and adjust the proportion check.
 - [ ] **Step 4:** Run `pnpm test`. Expect it to pass.
 - [ ] **Step 5:** In `Player.tsx`, set CSS variables on `.player` from the theme:
 
-  | Theme field | CSS variable |
-  | ----------- | ------------ |
-  | `page` | `--paper` |
-  | `ink` | `--ink` |
-  | `muted` | `--muted` |
-  | `rule` | `--rule` |
-  | `accent` | `--accent` |
-  | `stage` | `--stage` |
-  | `panel` | `--panel` |
-  | `fonts.body` | `--sans` |
-  | `fonts.display` | `--serif` |
+  | Theme field     | CSS variable |
+  | --------------- | ------------ |
+  | `page`          | `--paper`    |
+  | `ink`           | `--ink`      |
+  | `muted`         | `--muted`    |
+  | `rule`          | `--rule`     |
+  | `accent`        | `--accent`   |
+  | `stage`         | `--stage`    |
+  | `panel`         | `--panel`    |
+  | `fonts.body`    | `--sans`     |
+  | `fonts.display` | `--serif`    |
 
   Inject one `@font-face` rule per `fontFiles` entry, using `url(src)` resolved through `loaded.url`. Add `--stage`
   (default `#d9d2c3`) and `--panel` (default `var(--paper)`) to `:root`. Replace the literal `.stage` background and
   the panel background with them.
 - [ ] **Step 6:** Create `places-demo` with the `image` projection on `assets/island.svg`, a dark theme, a timeline
-  from 1970 to 2000, and two plain points. Run `pnpm validate places-demo && pnpm frames --map places-demo --count 1`
-  and look at the PNG: the background and text should be dark.
+      from 1970 to 2000, and two plain points. Run `pnpm validate places-demo && pnpm frames --map places-demo --count 1`
+      and look at the PNG: the background and text should be dark.
 - [ ] **Step 7:** Run `pnpm schema`, then compare roman-expansion frames against Task 0's. Expect them identical.
-  Tick M2-02 and commit with the message "Add per-map themes".
+      Tick M2-02 and commit with the message "Add per-map themes".
 
 ### Task 3: Connection details and panel sections (M2-03)
 
 **Files:**
+
 - Modify: `src/core/schema.ts`, `src/player/DetailPanel.tsx`, `src/player/styles.css`
 - Create: `src/player/paragraphs.ts`, `src/player/paragraphs.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - Each edge gets `description?: string` and `source?: string` (a URL or citation).
   - The map gets `panel?: { incoming?: string, outgoing?: string, milestones?: string }`. These are section
@@ -190,26 +197,28 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
   - A line `##` with no text is treated as text.
 - [ ] **Step 2:** Run `pnpm test`. Expect it to fail because the module is missing.
 - [ ] **Step 3:** Implement `paragraphs`. Split on blank lines as `DetailPanel` does now. A block starting with `## `
-  becomes a heading.
+      becomes a heading.
 - [ ] **Step 4:** Run `pnpm test`. Expect it to pass.
 - [ ] **Step 5:** In `DetailPanel`, render the description through `paragraphs`, with headings as `h3`. Under each
-  connection, show `description` and then `source`. The source is a link when it starts with `https://`, otherwise
-  plain text. Add these two fields to the schema.
+      connection, show `description` and then `source`. The source is a link when it starts with `https://`, otherwise
+      plain text. Add these two fields to the schema.
 - [ ] **Step 6:** Add to `places-demo` an edge with a description and source, `panel: { incoming: 'Shaped by',
   outgoing: 'Shaped' }`, and a description containing `## Roots`. Run `pnpm frames --map places-demo --at 1990
   --select <point>` and check that the panel shows both lists, the heading and the link.
 - [ ] **Step 7:** Run `pnpm schema`. Tick M2-03 and commit with the message "Add connection details and panel
-  sections".
+      sections".
 
 ### Task 4: Places with columns of names (M2-04)
 
 **Files:**
+
 - Modify: `src/core/schema.ts`, `src/core/validate.ts`, `src/core/index.ts`, `src/player/MapView.tsx`,
   `src/player/Player.tsx`, `src/player/styles.css`
 - Create: `src/core/places.ts`
 - Test: `src/core/places.test.ts`, `src/core/validate.test.ts`
 
 **Interfaces:**
+
 - Produces, in the schema:
   - `map.places`, an array of places, defaulting to `[]`:
 
@@ -278,16 +287,18 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
   Run `pnpm frames --map places-demo --at 1999` and look at the result. The names should be in order, the headings
   above their groups, leader lines reaching each name, and the edge joining the name ends.
 - [ ] **Step 8:** Run `pnpm schema` and compare roman-expansion frames against Task 0's. Tick M2-04 and commit with
-  the message "Add places with columns of names".
+      the message "Add places with columns of names".
 
 ### Task 5: Arrival cards and arrival lines (M2-05)
 
 **Files:**
+
 - Modify: `src/core/presets.ts`, `src/core/schema.ts`, `src/core/scene.ts`, `src/player/MapView.tsx`,
   `src/player/styles.css`
 - Test: `src/core/scene.test.ts`
 
 **Interfaces:**
+
 - Produces, in `presets.ts`:
   - `PointVisual` gains `card: number`, from 0 to 1. Every existing preset returns `card: 0`.
   - New point preset `card`: `(p) => ({ opacity: Math.min(1, p * 10), scale: 1, card: p < 0.8 ? Math.min(1, p / 0.08)
@@ -314,28 +325,30 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
 - [ ] **Step 3:** Implement the preset, the schema fields and the `sceneAt` change.
 - [ ] **Step 4:** Run `pnpm test`. Expect it to pass.
 - [ ] **Step 5:** In `MapView`, draw a card while `visual.card > 0`. It is a group scaled by `card` around the
-  point's anchor, containing a 225×70 rounded rect, the first image media cropped square at 54 pixels, the label in
-  bold, and the `card` lines.
+      point's anchor, containing a 225×70 rounded rect, the first image media cropped square at 54 pixels, the label in
+      bold, and the `card` lines.
   - For right-side columns, the card's right edge sits 20 pixels left of the row.
   - For left-side columns, the card's left edge sits 20 pixels right of the row.
   - Otherwise, the card sits centered 90 pixels above the anchor.
 
   Cards draw above everything else.
 - [ ] **Step 6:** In `places-demo`, give three column points `enter: { preset: 'card' }`, `card` lines and a
-  `focus` edge each. Paused frames can't show a card, so check with `pnpm dev`: play through 1980 and watch a card
-  pop, its line draw, and both leave. Add a smoke step "an arrival card shows while playing" that waits for a
-  `.card` element to exist during play.
+      `focus` edge each. Paused frames can't show a card, so check with `pnpm dev`: play through 1980 and watch a card
+      pop, its line draw, and both leave. Add a smoke step "an arrival card shows while playing" that waits for a
+      `.card` element to exist during play.
 - [ ] **Step 7:** Run `pnpm schema`. Tick M2-05 and commit with the message "Add arrival cards and arrival lines".
 
 ### Task 6: Selection focus and milestones (M2-06)
 
 **Files:**
+
 - Modify: `src/core/schema.ts`, `src/core/validate.ts`, `src/core/index.ts`, `src/player/Player.tsx`,
   `src/player/MapView.tsx`, `src/player/DetailPanel.tsx`, `src/player/Timeline.tsx`, `src/player/styles.css`
 - Create: `src/core/focus.ts`
 - Test: `src/core/focus.test.ts`, `src/core/validate.test.ts`
 
 **Interfaces:**
+
 - Produces, in the schema: points get `parent?: string`, the id of another point. A point with a parent is a
   milestone.
 - Produces, in `focus.ts`:
@@ -373,23 +386,25 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
   - Every point, row, place dot and edge whose id is not in `related` gets class `faded`, at opacity 0.22. Leader
     lines of unrelated rows get opacity 0.08.
 - [ ] **Step 7:** In `DetailPanel`, add a section headed `panel.milestones ?? 'Milestones'` listing every milestone
-  of the point in date order, not only visible ones. Each shows `formatDate(start)`, then the label, then the
-  description.
+      of the point in date order, not only visible ones. Each shows `formatDate(start)`, then the label, then the
+      description.
 - [ ] **Step 8:** In `places-demo`, add two milestones for one column point: one in its own place and one in `town`.
-  Run `pnpm frames --map places-demo --at 1999 --select <id>`. Unrelated items should be faded, edges solid and
-  dashed as authored, the `town` milestone drawn, and the home milestone only in the panel. Extend the smoke test
-  with "selecting fades unrelated items": after a click, at least one `.faded` element exists, and none remain after
-  Escape.
+      Run `pnpm frames --map places-demo --at 1999 --select <id>`. Unrelated items should be faded, edges solid and
+      dashed as authored, the `town` milestone drawn, and the home milestone only in the panel. Extend the smoke test
+      with "selecting fades unrelated items": after a click, at least one `.faded` element exists, and none remain after
+      Escape.
 - [ ] **Step 9:** Run `pnpm schema`. Tick M2-06 and commit with the message "Add selection focus and milestones".
 
 ### Task 7: Dimming (M2-07)
 
 **Files:**
+
 - Modify: `src/core/schema.ts`, `src/core/scene.ts`, `src/core/validate.ts`, `src/player/MapView.tsx`,
   `src/player/DetailPanel.tsx`, `src/player/styles.css`
 - Test: `src/core/scene.test.ts`, `src/core/validate.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - Points get `dim?: { from: date, reason: string }`.
   - Each entry in `Scene.points` gains `dimmed: boolean`, which is true when `time >= startOf(point.dim.from)`.
@@ -403,17 +418,19 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
 - [ ] **Step 3:** Implement it.
 - [ ] **Step 4:** Run `pnpm test`. Expect it to pass.
 - [ ] **Step 5:** Add `dim` to one `places-demo` point. Run frames before and after its date and look at both.
-  Run `pnpm schema`, tick M2-07 and commit with the message "Add dimming".
+      Run `pnpm schema`, tick M2-07 and commit with the message "Add dimming".
 
 ### Task 8: Chapters and variable pace (M2-08)
 
 **Files:**
+
 - Modify: `src/core/schema.ts`, `src/core/validate.ts`, `src/core/index.ts`, `src/player/usePlayback.ts`,
   `src/player/Player.tsx`, `src/player/Timeline.tsx`, `src/player/styles.css`, `docs/design.md`
 - Create: `src/core/pace.ts`, `src/player/ChapterStrip.tsx`
 - Test: `src/core/pace.test.ts`, `src/core/validate.test.ts`
 
 **Interfaces:**
+
 - Produces, in the schema:
   - `timeline.chapters`, an array of `{ id, title, start: date, text }`, defaulting to `[]`, in date order.
   - Export `type Chapter = DiachronicMap['timeline']['chapters'][number]` from `schema.ts`.
@@ -451,7 +468,7 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
     `step` from `t` advances immediately
   - "playLength adds pauses": without pace, with 2 chapters and `pauseMs` 3000, it is span / `yearsPerSecond` + 6
 - [ ] **Step 2:** Write the failing validator tests: chapters out of date order is an error, and a chapter outside
-  the timeline is a warning.
+      the timeline is a warning.
 - [ ] **Step 3:** Run `pnpm test`. Expect the new tests to fail.
 - [ ] **Step 4:** Implement `pace.ts`, the schema fields and the validation. Export them from `index.ts`.
 - [ ] **Step 5:** Run `pnpm test`. Expect it to pass.
@@ -462,20 +479,22 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
     chapter's title and text, with "Previous chapter" and "Next chapter" buttons that seek to chapter starts.
   - `Timeline` draws chapter ticks.
 - [ ] **Step 7:** Add three chapters and a `pace` to `places-demo`. In `pnpm dev`, check that play pauses at each
-  chapter and slows through the busy years. Extend the smoke test with "next chapter moves to the chapter start":
-  after clicking, the date output shows the chapter's year.
+      chapter and slows through the busy years. Extend the smoke test with "next chapter moves to the chapter start":
+      after clicking, the date output shows the chapter's year.
 - [ ] **Step 8:** Remove "Variable playback speed" from "Left for v2" in `docs/design.md`, and add a row saying that
-  pace is derived from arrival density with chapter pauses, and why. Run `pnpm schema`, tick M2-08 and commit with
-  the message "Add chapters and variable pace".
+      pace is derived from arrival density with chapter pauses, and why. Run `pnpm schema`, tick M2-08 and commit with
+      the message "Add chapters and variable pace".
 
 ### Task 9: Phone layout (M2-09)
 
 **Files:**
+
 - Modify: `src/player/MapView.tsx`, `src/player/Player.tsx`, `src/player/DetailPanel.tsx`,
   `src/player/styles.css`, `scripts/frames.ts`, `scripts/smoke.ts`
 - Create: `src/player/PlacePanel.tsx`
 
 **Interfaces:**
+
 - Produces:
   - Compact mode applies when the map's width is under 640 CSS pixels, measured from the `size` already tracked in
     `MapView`.
@@ -497,14 +516,15 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
   5. Press Escape and expect no panel.
 - [ ] **Step 2:** Run `pnpm smoke`. Expect this step to fail.
 - [ ] **Step 3:** Implement compact mode, the place panel, the bottom sheet and `--size`. A selected place id stays
-  selected when the width grows, and its panel keeps showing the list.
+      selected when the width grows, and its panel keeps showing the list.
 - [ ] **Step 4:** Run `pnpm smoke`. Expect all `ok`.
 - [ ] **Step 5:** Run `pnpm frames --map places-demo --at 1999 --size 390x844` with and without `--select city`, and
-  look at both. Tick M2-09 and commit with the message "Add a phone layout".
+      look at both. Tick M2-09 and commit with the message "Add a phone layout".
 
 ### Task 10: Document the new features (M2-10)
 
 **Files:**
+
 - Modify: `.claude/skills/author-map/SKILL.md`, `CLAUDE.md`, `README.md`, `docs/plan.md`
 
 - [ ] **Step 1:** In the authoring guide, add a section "Places, cards and chapters". It should cover:
@@ -520,7 +540,7 @@ covers its section "Changes the builder needs". Read the builder's `CLAUDE.md` b
     `(east - west) * cos(parallel) * pixels per degree`.
 - [ ] **Step 2:** List `places-demo` in `CLAUDE.md`'s layout section, and add `--size` to the frames row.
 - [ ] **Step 3:** Run `pnpm check && pnpm smoke` and expect all `ok`. Compare roman-expansion frames with Task 0's
-  and expect them identical. Tick M2-10 and commit with the message "Document places, cards and chapters".
+      and expect them identical. Tick M2-10 and commit with the message "Document places, cards and chapters".
 
 ## After this plan
 

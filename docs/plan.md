@@ -1,0 +1,24 @@
+# Plan
+
+## M1: First version
+
+- [x] M1-01: Set up TypeScript, Vite, Biome and the commit hook
+- [x] M1-02: Add the map format, dates, scene and validator
+- [x] M1-03: Add the player
+- [x] M1-04: Add validation, territory import, frame rendering and smoke test scripts
+- [x] M1-05: Add the Roman expansion sample and the feature demo
+- [x] M1-06: Document the repo and add the author-map skill
+- [x] M1-07: Add CI checks and Claude review workflows
+
+## M2: Features for the hip hop map
+
+- [ ] M2-01: Maps from another folder
+- [ ] M2-02: Per-map themes
+- [ ] M2-03: Connection details and panel sections
+- [ ] M2-04: Places with columns of names (needs M2-01)
+- [ ] M2-05: Arrival cards and arrival lines (needs M2-04)
+- [ ] M2-06: Selection focus and milestones (needs M2-04)
+- [ ] M2-07: Dimming
+- [ ] M2-08: Chapters and variable pace
+- [ ] M2-09: Phone layout (needs M2-04, M2-06)
+- [ ] M2-10: Document the new features (needs M2-09)

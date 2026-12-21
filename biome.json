@@ -9,7 +9,8 @@
       "!map.schema.json",
       "!maps/*/geometry",
       "!maps/*/assets",
-      "!.claude"
+      "!.claude",
+      "!.superpowers"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
