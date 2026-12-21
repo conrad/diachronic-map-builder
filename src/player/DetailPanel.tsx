@@ -12,6 +12,7 @@ import { paragraphs } from './paragraphs.ts';
 
 interface Props {
   point: MapPoint;
+  dimmed?: boolean;
   links: MapEdge[];
   points: MapPoint[];
   panel?: DiachronicMap['panel'];
@@ -66,7 +67,7 @@ function ConnectionList({
   );
 }
 
-export function DetailPanel({ point, links, points, panel, visibleIds, url, onSelect }: Props) {
+export function DetailPanel({ point, dimmed, links, points, panel, visibleIds, url, onSelect }: Props) {
   const shared = { point, points, visibleIds, onSelect };
   return (
     <aside className="panel" aria-label={point.label} key={point.id}>
@@ -74,6 +75,11 @@ export function DetailPanel({ point, links, points, panel, visibleIds, url, onSe
         ×
       </button>
       <p className="span">{formatSpan(point.start, point.end)}</p>
+      {dimmed && point.dim && (
+        <p className="span">
+          Less active since {formatDate(point.dim.from)}: {point.dim.reason}
+        </p>
+      )}
       <h2>{point.label}</h2>
       {paragraphs(point.description ?? '').map((block) =>
         block.kind === 'heading' ? <h3 key={block.text}>{block.text}</h3> : <p key={block.text}>{block.text}</p>,

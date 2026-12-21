@@ -124,3 +124,20 @@ describe('arrival cards', () => {
     expect(enter({ preset: 'pop' })).toMatchObject({ ms: 500 });
   });
 });
+
+describe('dimming', () => {
+  const dimMap = fixtureMap({
+    points: [
+      { id: 'a', label: 'A', at: [0.25, 0.5], start: '50 BCE', dim: { from: '30 BCE', reason: 'Quiet' } },
+      { id: 'b', label: 'B', at: [0.75, 0.5], start: '50 BCE' },
+    ],
+    edges: [],
+  });
+  const dimmedAt = (time: number) => sceneAt(dimMap, time).points.map(({ dimmed }) => dimmed);
+
+  it('dims from the start of dim.from', () => {
+    expect(dimmedAt(year(-30) - 0.01)).toEqual([false, false]);
+    expect(dimmedAt(year(-30))).toEqual([true, false]);
+    expect(dimmedAt(year(-10))).toEqual([true, false]);
+  });
+});

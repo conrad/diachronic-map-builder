@@ -71,6 +71,7 @@
       "label": "North Shore",
       "at": [0.66, 0.2],
       "start": "1970",
+      "dim": { "from": "1985", "reason": "The fishing fleet moved to the harbor." },
       "description": "The first settlement on the island.\n\n## Roots\n\nFishing families arrived here before the harbor existed."
     },
     {
@@ -83,6 +84,7 @@
       "id": "lou-pemba",
       "label": "Lou Pemba",
       "start": "1975",
+      "dim": { "from": "1990", "reason": "No new records since 1989." },
       "place": "city",
       "color": "#f2c14e",
       "description": "Listed before the groups because no group is set."

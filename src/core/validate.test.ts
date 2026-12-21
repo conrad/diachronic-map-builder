@@ -138,6 +138,18 @@ describe('checkMap', () => {
     expect(check({ points: [{ ...pointA, start: '1800', end: undefined }], edges: [] })).toEqual(['warning points[0]']);
   });
 
+  it('warns when dim.from is before start', () => {
+    const dim = { from: '60 BCE', reason: 'Quiet' };
+    expect(check({ points: [{ ...pointA, dim }, pointB], edges: [] })).toEqual(['warning points[0].dim.from']);
+  });
+
+  it('errors when dim.from is after end', () => {
+    const dim = { from: '10 BCE', reason: 'Quiet' };
+    expect(check({ points: [{ ...pointA, end: '20 BCE', dim }, pointB], edges: [] })).toEqual([
+      'error points[0].dim.from',
+    ]);
+  });
+
   it('warns when an edge outlives a point', () => {
     expect(check({ edges: [{ ...edge, start: '70 BCE', end: '60 CE' }] })).toEqual([
       'warning edges[0].start',

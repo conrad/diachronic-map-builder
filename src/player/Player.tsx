@@ -96,6 +96,7 @@ export function Player(loaded: LoadedMap) {
         {selected && (
           <DetailPanel
             point={selected}
+            dimmed={scene.points.find(({ point }) => point.id === selected.id)?.dimmed}
             links={[
               ...scene.edges.map((e) => e.edge).filter((edge) => edge.from === selected.id || edge.to === selected.id),
               // Focus edges are only in the scene while arriving, so add the ones the selection draws.

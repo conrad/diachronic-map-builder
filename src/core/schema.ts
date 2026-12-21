@@ -99,6 +99,13 @@ const point = z.strictObject({
     .describe(
       "Id of another point. Makes this point a milestone of it: listed in that point's panel, and drawn only while it is selected.",
     ),
+  dim: z
+    .strictObject({
+      from: date.describe('From the beginning of this date the point is drawn dimmer.'),
+      reason: z.string().min(1).describe('Shown in the panel as "Less active since {from}: {reason}".'),
+    })
+    .optional()
+    .describe('Dims the point from a date on, for an artist or event that has gone quiet. Ignored on milestones.'),
   marker: z
     .enum(['dot', 'star'])
     .default('dot')

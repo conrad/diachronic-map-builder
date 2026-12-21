@@ -33,6 +33,7 @@ bending the wrong way, or a border in the wrong place. Only the picture shows th
   the evidence supports.
 - `start` counts from the beginning of the date and `end` through the end of it, so `"1453"` covers the whole year.
 - Give events an `end` a few years or decades later, or the map fills up. Omit it for places that last.
+- Use `dim: { "from": ..., "reason": ... }` on a point that has gone quiet but should stay on the map. It is drawn dimmer from that date, and the panel says why. Keep `dim.from` between `start` and `end`.
 
 ## Territories
 

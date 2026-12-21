@@ -537,6 +537,59 @@
             "description": "Id of another point. Makes this point a milestone of it: listed in that point's panel, and drawn only while it is selected.",
             "type": "string"
           },
+          "dim": {
+            "description": "Dims the point from a date on, for an artist or event that has gone quiet. Ignored on milestones.",
+            "type": "object",
+            "properties": {
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "year": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Negative for BCE: -300 is 300 BCE. Never 0."
+                      },
+                      "month": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "approx": {
+                        "description": "Displays as \"c.\"",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "year"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "From the beginning of this date the point is drawn dimmer."
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Shown in the panel as \"Less active since {from}: {reason}\"."
+              }
+            },
+            "required": [
+              "from",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
           "marker": {
             "default": "dot",
             "description": "\"star\" marks an event: a star instead of a dot, or a star before the name in a place column.",

@@ -135,6 +135,7 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
   }
   const pointsById = new Map(map.points.map((point) => [point.id, point]));
   const placesById = new Map(map.places.map((place) => [place.id, place]));
+  const dimmed = new Set(scene.points.filter((entry) => entry.dimmed).map(({ point }) => point.id));
   const faded = (id: string) => focus !== null && !focus.related.has(id);
   // Focus edges are only in the scene while arriving. The selection draws the rest settled.
   const edges = [
@@ -248,6 +249,7 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
               thumbnail={thumbnailOf(point, url)}
               selected={point.id === selectedId}
               faded={faded(point.id)}
+              dimmed={dimmed.has(point.id)}
               onSelect={() => onSelect(point.id)}
             />
           ),
@@ -270,6 +272,7 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
                 visual={visuals.get(row.id) as PointVisual}
                 selected={row.id === selectedId}
                 faded={faded(row.id)}
+                dimmed={dimmed.has(row.id)}
                 onSelect={() => onSelect(row.id)}
               />
             ),
@@ -303,6 +306,8 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
 
 /** Opacity multiplier for what a selection does not bring forward, and for leader lines of unrelated rows. */
 const FADE = 0.22;
+/** Points that have gone quiet. Multiplies with FADE while something else is selected. */
+const DIM = 0.45;
 const FADE_LEAD = 0.08;
 const LEAD = 0.4;
 
@@ -476,19 +481,20 @@ interface NameRowProps {
   visual: PointVisual;
   selected: boolean;
   faded: boolean;
+  dimmed: boolean;
   onSelect: () => void;
 }
 
 /** A point listed by name in its place's column. It grows from its inner end, so `pop` still works. */
-function NameRow({ point, column, visual, selected, faded, onSelect }: NameRowProps) {
+function NameRow({ point, column, visual, selected, faded, dimmed, onSelect }: NameRowProps) {
   const at = column.positions.get(point.id) as Position;
   const text = textPlacement(column.side);
   return (
     <g
-      className={`name${selected ? ' selected' : ''}${faded ? ' faded' : ''}`}
+      className={`name${selected ? ' selected' : ''}${faded ? ' faded' : ''}${dimmed ? ' dimmed' : ''}`}
       data-id={point.id}
       transform={`translate(${at.join(' ')}) scale(${visual.scale})`}
-      opacity={visual.opacity * (faded ? FADE : 1)}
+      opacity={visual.opacity * (faded ? FADE : 1) * (dimmed ? DIM : 1)}
       {...selectable(point, selected, onSelect)}
     >
       <text {...text} dominantBaseline="central">
@@ -546,10 +552,11 @@ interface MarkerProps {
   thumbnail: string | null;
   selected: boolean;
   faded: boolean;
+  dimmed: boolean;
   onSelect: () => void;
 }
 
-function Marker({ point, at, visual, thumbnail, selected, faded, onSelect }: MarkerProps) {
+function Marker({ point, at, visual, thumbnail, selected, faded, dimmed, onSelect }: MarkerProps) {
   const radius = radiusOf(point);
   const gap = radius + 6;
   const label = {
@@ -561,10 +568,10 @@ function Marker({ point, at, visual, thumbnail, selected, faded, onSelect }: Mar
 
   return (
     <g
-      className={`marker ambient-${point.ambient}${faded ? ' faded' : ''}`}
+      className={`marker ambient-${point.ambient}${faded ? ' faded' : ''}${dimmed ? ' dimmed' : ''}`}
       data-id={point.id}
       transform={`translate(${at.join(' ')}) scale(${visual.scale})`}
-      opacity={visual.opacity * (faded ? FADE : 1)}
+      opacity={visual.opacity * (faded ? FADE : 1) * (dimmed ? DIM : 1)}
       {...selectable(point, selected, onSelect)}
     >
       {point.marker === 'star' ? (

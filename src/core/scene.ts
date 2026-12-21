@@ -6,7 +6,7 @@ import type { DiachronicMap, MapEdge, MapPoint, Territory } from './schema.ts';
 export interface Scene {
   territories: { territory: Territory; opacity: number; layers: TerritoryLayer[] }[];
   edges: { edge: MapEdge; visual: EdgeVisual }[];
-  points: { point: MapPoint; visual: PointVisual }[];
+  points: { point: MapPoint; visual: PointVisual; dimmed: boolean }[];
 }
 
 export interface TerritoryLayer {
@@ -109,7 +109,9 @@ export function sceneAt(map: DiachronicMap, time: number, playbackSpeed = 0): Sc
     }),
     points: map.points.flatMap((point) => {
       const life = presence(point, time, playbackSpeed);
-      return life ? { point, visual: pointPresets[life.preset](life.amount) } : [];
+      if (!life) return [];
+      const dimmed = point.dim !== undefined && time >= startOf(point.dim.from);
+      return { point, visual: pointPresets[life.preset](life.amount), dimmed };
     }),
   };
 }

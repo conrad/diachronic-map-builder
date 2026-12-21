@@ -73,6 +73,17 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
     if (!home || home.at[0] !== point.at[0] || home.at[1] !== point.at[1]) {
       checkPosition(`${path}.at`, point.id, point.at);
     }
+    if (point.dim) {
+      if (startOf(point.dim.from) < startOf(point.start)) {
+        add(
+          'warning',
+          `${path}.dim.from`,
+          `"${point.id}" is dimmed from before it starts, so it never shows undimmed.`,
+        );
+      } else if (point.end && startOf(point.dim.from) > endOf(point.end)) {
+        add('error', `${path}.dim.from`, `"${point.id}" is dimmed after it ends, so the dimming never shows.`);
+      }
+    }
     if (point.parent !== undefined) {
       const parent = map.points.find((p) => p.id === point.parent);
       if (!parent) {
