@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { endOf, startOf } from './dates.ts';
 import { fixtureMap, mapInput } from './fixture.ts';
-import { chapterAt, playLength, speedAt, step } from './pace.ts';
+import { chapterAt, playLength, secondsBetween, speedAt, step } from './pace.ts';
 
 const year = (y: number) => startOf({ year: y });
 const base = mapInput();
@@ -124,5 +124,26 @@ describe('playLength', () => {
     const pace = { arrivalsPerSecond: 1, minYearsPerSecond: 0.5, pauseMs: 1000 };
     const map = fixtureMap({ timeline: { ...timeline, chapters, pace }, points: [], edges: [] });
     expect(Math.abs(playLength(map) - (span / 10 + 2))).toBeLessThan(0.05);
+  });
+});
+
+describe('secondsBetween', () => {
+  it('is years over yearsPerSecond without pace', () => {
+    // 50 BCE to 50 CE is 99 years, as there is no year 0.
+    expect(secondsBetween(fixtureMap(), year(-50), year(50))).toBeCloseTo(9.9);
+  });
+
+  it('adds up the time spent in slow stretches, as playing does', () => {
+    const map = fixtureMap({
+      timeline: { ...timeline, pace: { arrivalsPerSecond: 1, minYearsPerSecond: 0.05 } },
+      points: [...crowd(10), ...crowd(4, 60).map((point) => ({ ...point, id: `late-${point.id}` }))],
+      edges: [],
+    });
+    const start = startOf(map.timeline.start);
+    const end = endOf(map.timeline.end);
+    expect(secondsBetween(map, start, end)).toBeCloseTo(playLength(map), 1);
+    // Two years at 0.2 years per second around the crowd at 10 CE.
+    expect(secondsBetween(map, year(10) - 1, year(10) + 1)).toBeCloseTo(10);
+    expect(secondsBetween(map, year(60), year(-40))).toBeCloseTo(-secondsBetween(map, year(-40), year(60)));
   });
 });

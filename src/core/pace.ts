@@ -67,6 +67,52 @@ export function speedAt(map: DiachronicMap, time: number): number {
   return Math.min(yearsPerSecond, Math.max(pace.minYearsPerSecond, (pace.arrivalsPerSecond * 2) / n));
 }
 
+interface Clock {
+  /** Axis values where the speed changes, sorted. Between two of them it is constant. */
+  breaks: number[];
+  /** The speed after each break, up to the next one. */
+  speeds: number[];
+  /** Playing seconds from the first break to each break. */
+  seconds: number[];
+}
+
+const clocks = new WeakMap<DiachronicMap, Clock>();
+
+function clockOf(map: DiachronicMap): Clock {
+  let clock = clocks.get(map);
+  if (!clock) {
+    // An arrival counts while it is within a year either side, so the speed only changes a year before or after one.
+    const breaks = [...new Set(timingOf(map).arrivals.flatMap((at) => [at - 1, at + 1]))].sort((a, b) => a - b);
+    const speeds = breaks.map((at, i) => speedAt(map, ((breaks[i + 1] ?? at + 2) + at) / 2));
+    const seconds = [0];
+    for (let i = 1; i < breaks.length; i++) {
+      seconds.push(
+        (seconds[i - 1] as number) + ((breaks[i] as number) - (breaks[i - 1] as number)) / (speeds[i - 1] as number),
+      );
+    }
+    clock = { breaks, speeds, seconds };
+    clocks.set(map, clock);
+  }
+  return clock;
+}
+
+/** Playing seconds from the first speed change to `time`; negative before it. */
+function clockAt(map: DiachronicMap, time: number): number {
+  const { breaks, speeds, seconds } = clockOf(map);
+  const i = lowerBound(breaks, time) - 1;
+  if (i < 0) return (time - (breaks[0] ?? 0)) / map.timeline.yearsPerSecond;
+  return (seconds[i] as number) + (time - (breaks[i] as number)) / (speeds[i] as number);
+}
+
+/**
+ * Seconds that playing from `from` to `to` takes at the map's speed, without chapter pauses: the integral of
+ * 1 / speedAt. Exact, since the speed is constant between arrivals' edges, and cheap, from a table kept per map.
+ */
+export function secondsBetween(map: DiachronicMap, from: number, to: number): number {
+  if (!map.timeline.pace) return (to - from) / map.timeline.yearsPerSecond;
+  return clockAt(map, to) - clockAt(map, from);
+}
+
 const pauseOf = (map: DiachronicMap) => (map.timeline.pace?.pauseMs ?? DEFAULT_PAUSE_MS) / 1000;
 
 /**

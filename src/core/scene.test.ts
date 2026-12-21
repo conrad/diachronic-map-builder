@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { startOf } from './dates.ts';
+import { endOf, startOf } from './dates.ts';
 import { fixtureMap } from './fixture.ts';
+import { step } from './pace.ts';
 import { pointPresets } from './presets.ts';
 import { sceneAt } from './scene.ts';
 
@@ -140,4 +141,56 @@ describe('dimming', () => {
     expect(dimmedAt(year(-30))).toEqual([true, false]);
     expect(dimmedAt(year(-10))).toEqual([true, false]);
   });
+});
+
+describe('real-time animations with pace', () => {
+  // Cards arrive in a quiet stretch and in a busy one, so the speed changes while they are on screen.
+  const pacedMap = (yearsPerSecond: number, minYearsPerSecond: number) =>
+    fixtureMap({
+      timeline: { start: '1970', end: '2030', yearsPerSecond, pace: { arrivalsPerSecond: 0.5, minYearsPerSecond } },
+      points: [
+        ...['1975', '1980', '1984', '1989', '1991', '1997'].map((start) => ({
+          id: `card-${start}`,
+          label: start,
+          at: [0.5, 0.5] as [number, number],
+          start,
+          enter: { preset: 'card' as const },
+        })),
+        ...['1980', '1981', '1981', '1982', '1983', '1983', '1985', '1990', '1990', '1991'].map((start, i) => ({
+          id: `busy-${i}`,
+          label: start,
+          at: [0.5, 0.5] as [number, number],
+          start,
+        })),
+      ],
+      edges: [],
+      territories: [],
+    });
+
+  for (const [yearsPerSecond, min] of [
+    [2, 0.5],
+    [6, 1],
+  ] as const) {
+    it(`never bring a finished card back, and last the same playing time (${yearsPerSecond}/s, min ${min})`, () => {
+      const map = pacedMap(yearsPerSecond, min);
+      const end = endOf(map.timeline.end);
+      const frame = 1 / 60;
+      const shown = new Map<string, number>();
+      const finished = new Set<string>();
+      let state = { time: startOf(map.timeline.start), pauseLeft: 0 };
+      while (state.time < end) {
+        const scene = sceneAt(map, state.time, yearsPerSecond);
+        for (const { point, visual } of scene.points) {
+          if (!point.id.startsWith('card-')) continue;
+          if (visual.card > 0) {
+            expect(finished.has(point.id), `${point.id} came back at ${state.time}`).toBe(false);
+            shown.set(point.id, (shown.get(point.id) ?? 0) + frame);
+          } else if (shown.has(point.id)) finished.add(point.id);
+        }
+        state = step(map, state, frame, end);
+      }
+      expect([...shown.keys()]).toHaveLength(6);
+      for (const [id, seconds] of shown) expect(seconds, id).toBeCloseTo(3.5, 1);
+    });
+  }
 });

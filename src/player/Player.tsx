@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { chapterAt, endOf, focusOf, formatTime, placeRows, sceneAt, speedAt, startOf } from '../core/index.ts';
+import { chapterAt, endOf, focusOf, formatTime, placeRows, sceneAt, startOf } from '../core/index.ts';
 import { ChapterStrip } from './ChapterStrip.tsx';
 import { DetailPanel } from './DetailPanel.tsx';
 import { Inspector } from './Inspector.tsx';
@@ -49,9 +49,10 @@ export function Player(loaded: LoadedMap) {
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(location.search).get('select'));
   const [inspecting, setInspecting] = useState(false);
 
-  // The local speed, so real-time animations look the same however fast this stretch plays. It stays the same during
-  // a chapter pause, so anything arriving at the chapter start animates once the pause ends.
-  const scene = useMemo(() => sceneAt(map, time, playing ? speedAt(map, time) : 0), [map, time, playing]);
+  // With a pace, sceneAt measures real-time animations in playing seconds, so they look the same however fast this
+  // stretch plays. Time stands still during a chapter pause, so anything arriving at the chapter start animates once
+  // the pause ends.
+  const scene = useMemo(() => sceneAt(map, time, playing ? map.timeline.yearsPerSecond : 0), [map, time, playing]);
   // A point that has left the map takes its panel with it.
   const selected = scene.points.find(({ point }) => point.id === selectedId)?.point;
   // A place opens the list of its names, and closes like a point once none of them is on the map.

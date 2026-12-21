@@ -15,8 +15,11 @@ Settled in December 2026. Single user, no accounts, no backend.
 ## How real-time animations stay deterministic
 
 `sceneAt` takes the playback speed and converts milliseconds to years with it. At 15 years per second, a 400 ms fade
-covers 6 years. When paused the speed is 0, so the fade has no length and the item is simply there. With a `pace`,
-the player passes the speed at the current time, so a fade takes 400 ms in a slow stretch and in a fast one.
+covers 6 years. When paused the speed is 0, so the fade has no length and the item is simply there. With a `pace`
+the speed changes during play, so instead `sceneAt` measures a real-time animation in playing seconds since it
+began: the integral of 1 / `speedAt` from its start to now (`secondsBetween` in `pace.ts`, from a table cached per
+map). A fade takes 400 ms in a slow stretch, in a fast one and across the change between them, and a finished
+animation never comes back. Chapter pauses add no playing seconds, as time stands still during them.
 
 ## Left for v2
 

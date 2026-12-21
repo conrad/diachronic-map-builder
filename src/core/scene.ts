@@ -1,4 +1,5 @@
 import { endOf, type HistoricalDate, startOf } from './dates.ts';
+import { secondsBetween } from './pace.ts';
 import { type EdgeVisual, easings, edgePresets, type PointVisual, pointPresets } from './presets.ts';
 import type { DiachronicMap, MapEdge, MapPoint, Territory } from './schema.ts';
 
@@ -27,31 +28,61 @@ function lengthInYears(timing: Timing, playbackSpeed: number): number {
   return timing.years ?? ((timing.ms ?? 0) / 1000) * playbackSpeed;
 }
 
-function progress(time: number, start: number, length: number): number {
+/**
+ * How far an animation that starts at `start` has got by `time`, before capping at 1. A map with a `pace` changes
+ * speed while it plays, so its real-time animations count the playing seconds since they began instead: a card that
+ * started in a slow stretch keeps its length when the speed picks up, and never comes back. `playbackSpeed` is the
+ * map's top speed there, so `yearsPerSecond` plays the map as written. Null when the animation has no length.
+ */
+function elapsed(
+  map: DiachronicMap,
+  timing: Timing,
+  start: number,
+  time: number,
+  playbackSpeed: number,
+): number | null {
+  if (timing.years === undefined && map.timeline.pace && playbackSpeed > 0) {
+    const ms = timing.ms ?? 0;
+    if (ms <= 0) return null;
+    const seconds = (secondsBetween(map, start, time) * map.timeline.yearsPerSecond) / playbackSpeed;
+    return seconds / (ms / 1000);
+  }
+  const length = lengthInYears(timing, playbackSpeed);
+  return length > 0 ? (time - start) / length : null;
+}
+
+/** How far an animation has got, from 0 to 1. One with no length is done as soon as it starts. */
+function progressOf(map: DiachronicMap, timing: Timing, start: number, time: number, playbackSpeed: number): number {
   if (time < start) return 0;
-  return length > 0 ? Math.min(1, (time - start) / length) : 1;
+  return Math.min(1, elapsed(map, timing, start, time, playbackSpeed) ?? 1);
 }
 
 type Animation = Timing & { preset: string };
 
 /** Which animation applies and how present the item is, or null when it is not on the map. */
 function presence<E extends Animation, X extends Animation>(
+  map: DiachronicMap,
   item: { start: HistoricalDate; end?: HistoricalDate; enter: E; exit: X },
   time: number,
   playbackSpeed: number,
 ): { preset: E['preset'] | X['preset']; amount: number } | null {
   const start = startOf(item.start);
   if (time < start) return null;
-  const entered = progress(time, start, lengthInYears(item.enter, playbackSpeed));
+  const entered = progressOf(map, item.enter, start, time, playbackSpeed);
   const end = item.end ? endOf(item.end) : Number.POSITIVE_INFINITY;
   if (time < end) return { preset: item.enter.preset, amount: easings[item.enter.easing](entered) };
   const { exit } = item;
-  const left = exit.preset === 'none' ? 1 : progress(time, end, lengthInYears(exit, playbackSpeed));
+  const left = exit.preset === 'none' ? 1 : progressOf(map, exit, end, time, playbackSpeed);
   if (left === 1) return null;
   return { preset: exit.preset, amount: Math.min(easings[item.enter.easing](entered), 1 - easings[exit.easing](left)) };
 }
 
-function territoryAt(territory: Territory, time: number, playbackSpeed: number): Scene['territories'][number] | null {
+function territoryAt(
+  map: DiachronicMap,
+  territory: Territory,
+  time: number,
+  playbackSpeed: number,
+): Scene['territories'][number] | null {
   const { keyframes } = territory;
   const index = keyframes.findLastIndex((keyframe) => time >= startOf(keyframe.date));
   const current = keyframes[index];
@@ -59,6 +90,7 @@ function territoryAt(territory: Territory, time: number, playbackSpeed: number):
   if (!current || !first) return null;
 
   const life = presence(
+    map,
     { start: first.date, end: territory.end, enter: { preset: 'none', ms: 0, easing: 'linear' }, exit: territory.exit },
     time,
     playbackSpeed,
@@ -69,7 +101,7 @@ function territoryAt(territory: Territory, time: number, playbackSpeed: number):
   const arrived =
     transition.preset === 'step'
       ? 1
-      : easings[transition.easing](progress(time, startOf(current.date), lengthInYears(transition, playbackSpeed)));
+      : easings[transition.easing](progressOf(map, transition, startOf(current.date), time, playbackSpeed));
   const layer = (i: number, opacity: number): TerritoryLayer => ({
     geometry: (keyframes[i] as Territory['keyframes'][number]).geometry,
     color: keyframes.slice(0, i + 1).findLast((k) => k.color)?.color ?? territory.color,
@@ -84,10 +116,9 @@ function territoryAt(territory: Territory, time: number, playbackSpeed: number):
 function arrivalLine(map: DiachronicMap, edge: MapEdge, time: number, playbackSpeed: number): EdgeVisual | null {
   const target = map.points.find((point) => point.id === edge.to);
   if (!target || playbackSpeed <= 0) return null;
-  const length = lengthInYears(target.enter, playbackSpeed);
   const start = startOf(target.start);
-  if (length <= 0 || time < start || time >= start + length) return null;
-  const p = (time - start) / length;
+  const p = elapsed(map, target.enter, start, time, playbackSpeed);
+  if (p === null || time < start || p >= 1) return null;
   return { drawn: Math.min(1, p / 0.4), opacity: p < 0.8 ? 1 : (1 - p) / 0.2 };
 }
 
@@ -95,20 +126,22 @@ function arrivalLine(map: DiachronicMap, edge: MapEdge, time: number, playbackSp
  * The scene at an axis position (see dates.ts). Pure: the same arguments always give the same scene.
  *
  * `playbackSpeed` is years per second while playing and 0 otherwise. It is what gives real-time
- * animations a place on the timeline, so a paused or scrubbed map always shows settled states.
+ * animations a place on the timeline, so a paused or scrubbed map always shows settled states. With a `pace`, pass
+ * the map's `yearsPerSecond`: real-time animations then last their length in playing seconds, however the speed
+ * changes while they run.
  */
 export function sceneAt(map: DiachronicMap, time: number, playbackSpeed = 0): Scene {
   return {
-    territories: map.territories.flatMap((territory) => territoryAt(territory, time, playbackSpeed) ?? []),
+    territories: map.territories.flatMap((territory) => territoryAt(map, territory, time, playbackSpeed) ?? []),
     edges: map.edges.flatMap((edge) => {
-      const life = presence(edge, time, playbackSpeed);
+      const life = presence(map, edge, time, playbackSpeed);
       if (!life) return [];
       if (edge.visibility === 'always') return { edge, visual: edgePresets[life.preset](life.amount) };
       const visual = arrivalLine(map, edge, time, playbackSpeed);
       return visual ? { edge, visual } : [];
     }),
     points: map.points.flatMap((point) => {
-      const life = presence(point, time, playbackSpeed);
+      const life = presence(map, point, time, playbackSpeed);
       if (!life) return [];
       const dimmed = point.dim !== undefined && time >= startOf(point.dim.from);
       return { point, visual: pointPresets[life.preset](life.amount), dimmed };
