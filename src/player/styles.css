@@ -206,6 +206,40 @@ h3 {
   stroke-width: 1.5;
 }
 
+.place-circle {
+  cursor: pointer;
+  outline: none;
+}
+
+.place-circle .dot {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.place-circle .selection {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.place-circle:focus-visible .dot {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.place-circle .count {
+  font: 700 12px var(--sans);
+  fill: var(--paper);
+}
+
+.place-circle .place-label {
+  font: 600 11px var(--sans);
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
 .name {
   cursor: pointer;
   outline: none;
@@ -417,6 +451,20 @@ text.area {
   color: var(--muted);
 }
 
+.place-panel li button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.place-panel li button i {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
 .panel .milestones li span:not(.when, .detail) {
   color: var(--ink);
   font-size: 0.95rem;
@@ -608,9 +656,31 @@ text.area {
     grid-column: 1 / -1;
   }
 
+  /* Room for a finger. */
+  .play,
+  .chapters button {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* With a panel open, the controls make way and the panel becomes a sheet at the bottom of the screen, as tall as
+     its content up to 60vh. The map takes the rest of the height, so the chosen point stays in view. */
+  .player:has(.panel) :is(.chapters, .timeline) {
+    display: none;
+  }
+
+  .stage:has(.panel) {
+    display: flex;
+    flex-direction: column;
+  }
+
   .stage:has(.panel) .map {
-    right: 0;
-    height: 45%;
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    height: auto;
   }
 
   .stage:has(.panel) :is(.legend, .map-credit) {
@@ -618,10 +688,15 @@ text.area {
   }
 
   .panel {
-    top: 45%;
+    position: relative;
+    inset: auto;
+    flex: none;
     width: 100%;
+    max-height: 60vh;
     border-left: 0;
     border-top: 1px solid var(--rule);
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 25%);
   }
 }
 

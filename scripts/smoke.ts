@@ -151,6 +151,32 @@ const placesSteps: Record<string, () => Promise<void>> = {
       assert.equal(await page.locator('.faded').count(), 0, 'nothing faded after Escape');
       assert.equal(await page.locator('.milestone').count(), 0, 'milestones hidden after Escape');
     }),
+
+  'compact places open a list on a phone': async () => {
+    const { page, problems } = await openPage(browser, { width: 390, height: 844 });
+    await page.goto(`${address}?map=places-demo&t=1999`);
+    await mapReady(page);
+    const panel = page.getByRole('complementary');
+    await page.locator('.place-circle[data-id=city]').click();
+    await panel.getByRole('heading', { name: 'Port City' }).waitFor();
+    await panel.getByRole('button', { name: 'Ada Reyes' }).click();
+    await panel.getByRole('heading', { name: 'Ada Reyes' }).waitFor();
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.locator('.name[data-id=ada-reyes]').waitFor();
+    await panel.getByRole('heading', { name: 'Ada Reyes' }).waitFor();
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'detached' });
+    // A selected place stays selected when the window grows, and keeps its list.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.place-circle[data-id=city]').click();
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.locator('.name[data-id=ada-reyes]').waitFor();
+    await panel.getByRole('button', { name: 'Ada Reyes' }).waitFor();
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'detached' });
+    assert.deepEqual(problems, [], 'problems on the phone');
+    await page.close();
+  },
 };
 if (hasPlacesDemo) Object.assign(steps, placesSteps);
 

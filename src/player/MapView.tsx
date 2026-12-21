@@ -21,6 +21,7 @@ import {
   toPixels,
 } from '../core/index.ts';
 import type { LoadedMap } from './loadMap.ts';
+import { COMPACT_WIDTH, circleRadius, PlaceCircle } from './PlaceCircle.tsx';
 
 /** Screen position of the background's top-left corner, and screen pixels per background pixel. */
 interface View {
@@ -120,12 +121,15 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
   const markerRadius = new Map(map.points.map((point) => [point.id, radiusOf(point)]));
   const visuals = new Map(scene.points.map(({ point, visual }) => [point.id, visual]));
   const columns = layOutPlaces(map.places, placeRows(map, new Set(visuals.keys())), toScreen);
-  // Edges meet a listed name at its inner end, beside the place dot.
+  // A narrow map shows each place as a circle with a count, and leaves the names to the panel.
+  const compact = size.width > 0 && size.width < COMPACT_WIDTH;
+  // Edges meet a listed name at its inner end, beside the place dot, or the edge of its place's circle.
   for (const column of columns) {
+    const radius = circleRadius(countOf(column));
     for (const row of column.rows) {
       if (row.kind !== 'point') continue;
-      positions.set(row.id, column.positions.get(row.id) as Position);
-      markerRadius.set(row.id, 0);
+      positions.set(row.id, compact ? column.dot : (column.positions.get(row.id) as Position));
+      markerRadius.set(row.id, compact ? radius : 0);
     }
   }
   // Which way a card opens: away from the column its point is listed in, and above anything else.
@@ -137,6 +141,7 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
   const placesById = new Map(map.places.map((place) => [place.id, place]));
   const dimmed = new Set(scene.points.filter((entry) => entry.dimmed).map(({ point }) => point.id));
   const faded = (id: string) => focus !== null && !focus.related.has(id);
+  const isFaded = (column: Column) => !rowsUnder(column, column.place.id).some((id) => !faded(id));
   // Focus edges are only in the scene while arriving. The selection draws the rest settled.
   const edges = [
     ...scene.edges,
@@ -193,7 +198,7 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
           ))}
         </g>
         {/* Edges and points are placed in screen space so they keep their size at any zoom. */}
-        {columns.map((column) => (
+        {(compact ? [] : columns).map((column) => (
           <PlaceDot
             key={column.place.id}
             column={column}
@@ -254,7 +259,21 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
             />
           ),
         )}
-        {columns.map((column) =>
+        {compact &&
+          columns.map((column) => (
+            <PlaceCircle
+              key={column.place.id}
+              place={column.place}
+              at={column.dot}
+              count={countOf(column)}
+              opacity={(opacitiesOf(column, visuals).get(column.place.id) ?? 1) * (isFaded(column) ? FADE : 1)}
+              scale={arrivalScale(column, visuals)}
+              selected={column.place.id === selectedId}
+              faded={isFaded(column)}
+              onSelect={() => onSelect(column.place.id)}
+            />
+          ))}
+        {(compact ? [] : columns).map((column) =>
           column.rows.map((row) =>
             row.kind === 'heading' ? (
               <Heading
@@ -279,7 +298,7 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
           ),
         )}
         {scene.points.map(({ point, visual }) =>
-          visual.card > 0 ? (
+          visual.card > 0 && !compact ? (
             <Card
               key={point.id}
               point={point}
@@ -378,8 +397,7 @@ function textPlacement(side: Side) {
 }
 
 /** A smooth line that leaves the dot along the column's direction and arrives level with the row. */
-function leaderPath([x0, y0]: Position, [x1, y1]: Position, side: Side): string {
-  if (side === 'below') return `M${x0} ${y0}C${x0} ${y0 + (y1 - y0) * 0.4} ${x1} ${y0 + (y1 - y0) * 0.5} ${x1} ${y1}`;
+function leaderPath([x0, y0]: Position, [x1, y1]: Position): string {
   return `M${x0} ${y0}C${x0 + (x1 - x0) * 0.4} ${y0} ${x0 + (x1 - x0) * 0.5} ${y1} ${x1} ${y1}`;
 }
 
@@ -399,12 +417,13 @@ function PlaceDot({
   const dim = !rowsUnder(column, place.id).some((id) => !faded(id));
   return (
     <g className="place" data-id={place.id}>
+      {/* Names below a dot are centered under it, which joins them to it well enough; lines would cross the names. */}
       {rows.map((row) =>
-        row.kind === 'point' ? (
+        row.kind === 'point' && side !== 'below' ? (
           <path
             key={row.id}
             className="lead"
-            d={leaderPath(dot, positions.get(row.id) as Position, side)}
+            d={leaderPath(dot, positions.get(row.id) as Position)}
             stroke={row.color}
             opacity={(faded(row.id) ? FADE_LEAD : LEAD) * (visuals.get(row.id)?.opacity ?? 1)}
           />
@@ -420,6 +439,22 @@ function PlaceDot({
       />
     </g>
   );
+}
+
+/** How many names a place lists. */
+const countOf = (column: Column) => column.rows.filter((row) => row.kind === 'point').length;
+
+/**
+ * How large a place's circle is drawn: as large as its most grown name, so an arrival pops the circle the way it
+ * would pop the name. A name arriving with a card swells the circle while its card would show.
+ */
+function arrivalScale(column: Column, visuals: Map<string, PointVisual>): number {
+  let scale = 1;
+  for (const row of column.rows) {
+    const visual = visuals.get(row.id);
+    if (row.kind === 'point' && visual) scale = Math.max(scale, visual.scale, 1 + 0.2 * visual.card);
+  }
+  return scale;
 }
 
 /** Ids of the names under a heading, or of every name in the column when given the place id. */
@@ -739,7 +774,6 @@ function Card({ point, visual, anchor, side, image }: CardProps) {
   return (
     <g
       className="card"
-      data-id={point.id}
       transform={`translate(${anchor.join(' ')}) scale(${visual.card})`}
       opacity={Math.min(1, visual.card * 2)}
     >

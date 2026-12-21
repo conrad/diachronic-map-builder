@@ -87,6 +87,15 @@
       "label": "Hill Town",
       "at": [0.72, 0.73],
       "color": "#b39ddb"
+    },
+    {
+      "id": "mill",
+      "label": "Mill Village",
+      "at": [0.44, 0.66],
+      "color": "#8bd17c",
+      "column": {
+        "side": "below"
+      }
     }
   ],
   "points": [
@@ -95,7 +104,10 @@
       "label": "North Shore",
       "at": [0.66, 0.2],
       "start": "1970",
-      "dim": { "from": "1985", "reason": "The fishing fleet moved to the harbor." },
+      "dim": {
+        "from": "1985",
+        "reason": "The fishing fleet moved to the harbor."
+      },
       "description": "The first settlement on the island.\n\n## Roots\n\nFishing families arrived here before the harbor existed."
     },
     {
@@ -108,7 +120,10 @@
       "id": "lou-pemba",
       "label": "Lou Pemba",
       "start": "1975",
-      "dim": { "from": "1990", "reason": "No new records since 1989." },
+      "dim": {
+        "from": "1990",
+        "reason": "No new records since 1989."
+      },
       "place": "city",
       "color": "#f2c14e",
       "description": "Listed before the groups because no group is set."
@@ -212,6 +227,20 @@
       "start": "1993",
       "place": "town",
       "color": "#b39ddb"
+    },
+    {
+      "id": "rhea-tamm",
+      "label": "Rhea Tamm",
+      "start": "1974",
+      "place": "mill",
+      "color": "#8bd17c"
+    },
+    {
+      "id": "the-millers",
+      "label": "The Millers",
+      "start": "1996",
+      "place": "mill",
+      "color": "#8bd17c"
     },
     {
       "id": "great-storm",

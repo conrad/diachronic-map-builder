@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { chapterAt, endOf, focusOf, formatTime, sceneAt, speedAt, startOf } from '../core/index.ts';
+import { chapterAt, endOf, focusOf, formatTime, placeRows, sceneAt, speedAt, startOf } from '../core/index.ts';
 import { ChapterStrip } from './ChapterStrip.tsx';
 import { DetailPanel } from './DetailPanel.tsx';
 import { Inspector } from './Inspector.tsx';
 import type { LoadedMap } from './loadMap.ts';
 import { MapView } from './MapView.tsx';
+import { PlacePanel } from './PlacePanel.tsx';
 import { Timeline } from './Timeline.tsx';
 import { usePlayback } from './usePlayback.ts';
 
@@ -53,6 +54,12 @@ export function Player(loaded: LoadedMap) {
   const scene = useMemo(() => sceneAt(map, time, playing ? speedAt(map, time) : 0), [map, time, playing]);
   // A point that has left the map takes its panel with it.
   const selected = scene.points.find(({ point }) => point.id === selectedId)?.point;
+  // A place opens the list of its names, and closes like a point once none of them is on the map.
+  const placeList = useMemo(() => {
+    const place = map.places.find((p) => p.id === selectedId);
+    const rows = place && placeRows(map, new Set(scene.points.map(({ point }) => point.id))).get(place.id);
+    return place && rows ? { place, rows } : null;
+  }, [map, scene, selectedId]);
   const focus = useMemo(() => focusOf(map, scene, selected?.id ?? null), [map, scene, selected]);
   // Milestones stay hidden until the point they belong to is selected.
   const shown = useMemo(() => {
@@ -92,7 +99,7 @@ export function Player(loaded: LoadedMap) {
           {...loaded}
           scene={shown}
           focus={focus}
-          selectedId={selected?.id ?? null}
+          selectedId={selected?.id ?? placeList?.place.id ?? null}
           onSelect={select}
           inspector={inspecting ? <Inspector background={map.background} /> : null}
         />
@@ -112,6 +119,7 @@ export function Player(loaded: LoadedMap) {
             onSelect={select}
           />
         )}
+        {placeList && <PlacePanel {...placeList} onSelect={select} />}
         <Legend scene={scene} />
         {import.meta.env.DEV && (
           <button

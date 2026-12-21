@@ -20,5 +20,5 @@
 - [x] M2-06: Selection focus and milestones (needs M2-04)
 - [x] M2-07: Dimming
 - [x] M2-08: Chapters and variable pace
-- [ ] M2-09: Phone layout (needs M2-04, M2-06)
+- [x] M2-09: Phone layout (needs M2-04, M2-06)
 - [ ] M2-10: Document the new features (needs M2-09)
