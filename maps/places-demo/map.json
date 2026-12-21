@@ -133,7 +133,7 @@
     },
     {
       "id": "dee-and-the-tide",
-      "label": "Dee and the Tide",
+      "label": "Dee and the Tide of the Northern Harbor Festival",
       "start": "1991",
       "place": "city",
       "group": "docks",
@@ -141,7 +141,7 @@
       "enter": {
         "preset": "card"
       },
-      "card": ["Band with a fan base", "Debut tour of the island"],
+      "card": ["Band with a fan base", "Debut tour of the whole island and beyond"],
       "media": [
         {
           "type": "image",

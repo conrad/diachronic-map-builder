@@ -537,7 +537,41 @@ function Marker({ point, at, visual, thumbnail, selected, onSelect }: MarkerProp
   );
 }
 
-const CARD = { width: 225, height: 70, image: 54, pad: 8, gap: 20, lift: 90 };
+const CARD = { width: 225, minHeight: 70, image: 54, pad: 8, gap: 20, lift: 90, titleLine: 16, line: 15 };
+
+let canvas: CanvasRenderingContext2D | null = null;
+/** Width in pixels of text in the given font, measured rather than guessed from character counts. */
+function measure(text: string, font: string): number {
+  canvas ??= document.createElement('canvas').getContext('2d');
+  if (!canvas) return text.length * 7;
+  canvas.font = font;
+  return canvas.measureText(text).width;
+}
+
+/** The text cut with an ellipsis until it fits. */
+function ellipsize(text: string, width: number, font: string): string {
+  if (measure(text, font) <= width) return text;
+  let end = text.length;
+  while (end > 1 && measure(`${text.slice(0, end).trimEnd()}…`, font) > width) end--;
+  return `${text.slice(0, end).trimEnd()}…`;
+}
+
+/** Breaks text into at most `maxLines` lines that fit, at spaces where it can. The last line gets any ellipsis. */
+function wrap(text: string, width: number, font: string, maxLines: number): string[] {
+  const lines: string[] = [];
+  let rest = text;
+  while (lines.length < maxLines - 1 && measure(rest, font) > width) {
+    const words = rest.split(' ');
+    let line = words[0] as string;
+    let used = 1;
+    while (used < words.length && measure(`${line} ${words[used]}`, font) <= width) line += ` ${words[used++]}`;
+    if (measure(line, font) > width) break;
+    lines.push(line);
+    rest = words.slice(used).join(' ');
+  }
+  lines.push(ellipsize(rest, width, font));
+  return lines;
+}
 
 interface CardProps {
   point: MapPoint;
@@ -548,14 +582,25 @@ interface CardProps {
   image: string | null;
 }
 
-/** A card announcing an arrival. It grows from the point's anchor, beside the name or above the marker. */
+/**
+ * A card announcing an arrival. It grows from the point's anchor, beside the name or above the marker. The name
+ * wraps to two lines and the rest is cut with an ellipsis, so nothing draws outside the card.
+ */
 function Card({ point, visual, anchor, side, image }: CardProps) {
-  const { width, height, pad } = CARD;
+  const { width, pad } = CARD;
+  const textLeft = pad + (image ? CARD.image + pad : 0);
+  const room = width - textLeft - pad;
+  const sans = typeof document === 'undefined' ? 'sans-serif' : getComputedStyle(document.body).fontFamily;
+  const titles = wrap(point.label, room, `700 13px ${sans}`, 2);
+  const lines = (point.card ?? []).map((line) => ellipsize(line, room, `11px ${sans}`));
+  const content = titles.length * CARD.titleLine + lines.length * CARD.line;
+  const height = Math.max(CARD.minHeight, content + pad * 2);
   let x = -width / 2;
   let y = -CARD.lift - height / 2;
   if (side === 'right') [x, y] = [-CARD.gap - width, -height / 2];
   else if (side === 'left') [x, y] = [CARD.gap, -height / 2];
-  const textX = x + pad + (image ? CARD.image + pad : 0);
+  const clip = `card-clip-${point.id}`;
+  const top = y + (height - content) / 2;
   return (
     <g
       className="card"
@@ -563,26 +608,45 @@ function Card({ point, visual, anchor, side, image }: CardProps) {
       transform={`translate(${anchor.join(' ')}) scale(${visual.card})`}
       opacity={Math.min(1, visual.card * 2)}
     >
+      <clipPath id={clip}>
+        <rect x={x} y={y} width={width} height={height} rx={8} />
+      </clipPath>
       <rect className="card-box" x={x} y={y} width={width} height={height} rx={8} />
-      {image && (
-        <image
-          href={image}
-          x={x + pad}
-          y={y + (height - CARD.image) / 2}
-          width={CARD.image}
-          height={CARD.image}
-          preserveAspectRatio="xMidYMid slice"
-          style={{ clipPath: 'inset(0 round 6px)' }}
-        />
-      )}
-      <text className="card-title" x={textX} y={y + (point.card?.length ? 20 : height / 2)} dominantBaseline="central">
-        {point.label}
-      </text>
-      {point.card?.map((line, i) => (
-        <text key={line} className="card-line" x={textX} y={y + 40 + i * 15} dominantBaseline="central">
-          {line}
-        </text>
-      ))}
+      <g clipPath={`url(#${clip})`}>
+        {image && (
+          <image
+            href={image}
+            x={x + pad}
+            y={y + (height - CARD.image) / 2}
+            width={CARD.image}
+            height={CARD.image}
+            preserveAspectRatio="xMidYMid slice"
+            style={{ clipPath: 'inset(0 round 6px)' }}
+          />
+        )}
+        {titles.map((line, i) => (
+          <text
+            key={line}
+            className="card-title"
+            x={x + textLeft}
+            y={top + CARD.titleLine * (i + 0.5)}
+            dominantBaseline="central"
+          >
+            {line}
+          </text>
+        ))}
+        {lines.map((line, i) => (
+          <text
+            key={line}
+            className="card-line"
+            x={x + textLeft}
+            y={top + titles.length * CARD.titleLine + CARD.line * (i + 0.5)}
+            dominantBaseline="central"
+          >
+            {line}
+          </text>
+        ))}
+      </g>
     </g>
   );
 }
