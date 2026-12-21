@@ -533,6 +533,10 @@
             "description": "Id of a group declared by the place. Its name is listed under that heading.",
             "type": "string"
           },
+          "parent": {
+            "description": "Id of another point. Makes this point a milestone of it: listed in that point's panel, and drawn only while it is selected.",
+            "type": "string"
+          },
           "marker": {
             "default": "dot",
             "description": "\"star\" marks an event: a star instead of a dot, or a star before the name in a place column.",

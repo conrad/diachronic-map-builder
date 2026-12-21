@@ -15,7 +15,7 @@ const DEFAULT_COLOR = '#7a1f1f';
 /**
  * The rows of each place's column, keyed by place id. Ungrouped points come first, then each group in declared
  * order under its heading. Points are in order of arrival, then declared order. Places with nothing visible are
- * left out, and so are groups.
+ * left out, and so are groups. Milestones are never listed.
  */
 export function placeRows(map: DiachronicMap, visible: ReadonlySet<string>): Map<string, PlaceRow[]> {
   const order = new Map(map.points.map((point, i) => [point.id, i]));
@@ -25,7 +25,9 @@ export function placeRows(map: DiachronicMap, visible: ReadonlySet<string>): Map
 
   const result = new Map<string, PlaceRow[]>();
   for (const place of map.places) {
-    const here = map.points.filter((point) => point.place === place.id && visible.has(point.id)).sort(byArrival);
+    const here = map.points
+      .filter((point) => point.place === place.id && !point.parent && visible.has(point.id))
+      .sort(byArrival);
     if (!here.length) continue;
     const declared = new Set(place.groups.map((group) => group.id));
     const rows = here.filter((point) => !point.group || !declared.has(point.group)).map(row);

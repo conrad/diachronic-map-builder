@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   edgeGeometry,
+  type Focus,
   formatSpan,
   type MapPoint,
   type Place,
@@ -32,13 +33,15 @@ const MAX_ZOOM = 12;
 
 interface Props extends LoadedMap {
   scene: Scene;
+  /** What the selection brings forward; everything else is faded. Null when nothing is selected. */
+  focus: Focus | null;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   /** Drawn over the map in background pixel space. */
   inspector: ReactNode;
 }
 
-export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspector }: Props) {
+export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, inspector }: Props) {
   const { background } = map;
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -131,6 +134,17 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
     for (const row of column.rows) if (row.kind === 'point') cardSides.set(row.id, column.side);
   }
   const pointsById = new Map(map.points.map((point) => [point.id, point]));
+  const placesById = new Map(map.places.map((place) => [place.id, place]));
+  const faded = (id: string) => focus !== null && !focus.related.has(id);
+  // Focus edges are only in the scene while arriving. The selection draws the rest settled.
+  const edges = [
+    ...scene.edges,
+    ...(focus?.edges ?? [])
+      .filter((edge) => !scene.edges.some((e) => e.edge.id === edge.id))
+      .map((edge) => ({ edge, visual: { drawn: 1, opacity: 1 } })),
+  ];
+  const focusEdges = new Set(focus?.edges.map((edge) => edge.id));
+  const milestones = layOutMilestones(scene, pointsById, placesById, toScreen);
 
   return (
     <div className="map">
@@ -179,9 +193,15 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
         </g>
         {/* Edges and points are placed in screen space so they keep their size at any zoom. */}
         {columns.map((column) => (
-          <PlaceDot key={column.place.id} column={column} visuals={visuals} opacities={opacitiesOf(column, visuals)} />
+          <PlaceDot
+            key={column.place.id}
+            column={column}
+            visuals={visuals}
+            opacities={opacitiesOf(column, visuals)}
+            faded={faded}
+          />
         ))}
-        {scene.edges.map(({ edge, visual }) => {
+        {edges.map(({ edge, visual }) => {
           const { path, tip, angle } = edgeGeometry(
             positions.get(edge.from) as Position,
             positions.get(edge.to) as Position,
@@ -189,8 +209,14 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
             visual.drawn,
             edge.arrow ? (markerRadius.get(edge.to) ?? 0) + 3 : 0,
           );
+          const dim = focus !== null && !focusEdges.has(edge.id);
           return (
-            <g key={edge.id} className={`edge ambient-${edge.ambient}`} data-id={edge.id} opacity={visual.opacity}>
+            <g
+              key={edge.id}
+              className={`edge ambient-${edge.ambient}${dim ? ' faded' : ''}`}
+              data-id={edge.id}
+              opacity={visual.opacity * (dim ? FADE : 1)}
+            >
               <path d={path} className="edge-halo" strokeWidth={edge.width + 2.5} />
               <path
                 d={path}
@@ -209,8 +235,11 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
             </g>
           );
         })}
+        {milestones.map((milestone) => (
+          <MilestoneMarker key={milestone.point.id} {...milestone} />
+        ))}
         {scene.points.map(({ point, visual }) =>
-          point.place ? null : (
+          point.place || point.parent ? null : (
             <Marker
               key={point.id}
               point={point}
@@ -218,6 +247,7 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
               visual={visual}
               thumbnail={thumbnailOf(point, url)}
               selected={point.id === selectedId}
+              faded={faded(point.id)}
               onSelect={() => onSelect(point.id)}
             />
           ),
@@ -225,7 +255,13 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
         {columns.map((column) =>
           column.rows.map((row) =>
             row.kind === 'heading' ? (
-              <Heading key={row.id} row={row} column={column} opacity={opacitiesOf(column, visuals).get(row.id) ?? 1} />
+              <Heading
+                key={row.id}
+                row={row}
+                column={column}
+                opacity={opacitiesOf(column, visuals).get(row.id) ?? 1}
+                faded={!rowsUnder(column, row.id).some((id) => !faded(id))}
+              />
             ) : (
               <NameRow
                 key={row.id}
@@ -233,6 +269,7 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
                 column={column}
                 visual={visuals.get(row.id) as PointVisual}
                 selected={row.id === selectedId}
+                faded={faded(row.id)}
                 onSelect={() => onSelect(row.id)}
               />
             ),
@@ -263,6 +300,11 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
     </div>
   );
 }
+
+/** Opacity multiplier for what a selection does not bring forward, and for leader lines of unrelated rows. */
+const FADE = 0.22;
+const FADE_LEAD = 0.08;
+const LEAD = 0.4;
 
 const ROW_HEIGHT = 14;
 const HEADING_GAP = 5;
@@ -341,12 +383,15 @@ function PlaceDot({
   column,
   visuals,
   opacities,
+  faded,
 }: {
   column: Column;
   visuals: Map<string, PointVisual>;
   opacities: Map<string, number>;
+  faded: (id: string) => boolean;
 }) {
   const { place, dot, side, rows, positions } = column;
+  const dim = !rowsUnder(column, place.id).some((id) => !faded(id));
   return (
     <g className="place" data-id={place.id}>
       {rows.map((row) =>
@@ -356,7 +401,7 @@ function PlaceDot({
             className="lead"
             d={leaderPath(dot, positions.get(row.id) as Position, side)}
             stroke={row.color}
-            opacity={0.4 * (visuals.get(row.id)?.opacity ?? 1)}
+            opacity={(faded(row.id) ? FADE_LEAD : LEAD) * (visuals.get(row.id)?.opacity ?? 1)}
           />
         ) : null,
       )}
@@ -365,11 +410,22 @@ function PlaceDot({
         cy={dot[1]}
         r={4.5}
         fill={place.color ?? '#7a1f1f'}
-        className="place-dot"
-        opacity={opacities.get(place.id) ?? 1}
+        className={`place-dot${dim ? ' faded' : ''}`}
+        opacity={(opacities.get(place.id) ?? 1) * (dim ? FADE : 1)}
       />
     </g>
   );
+}
+
+/** Ids of the names under a heading, or of every name in the column when given the place id. */
+function rowsUnder(column: Column, id: string): string[] {
+  const result: string[] = [];
+  let heading: string | null = null;
+  for (const row of column.rows) {
+    if (row.kind === 'heading') heading = row.id;
+    else if (id === column.place.id || id === heading) result.push(row.id);
+  }
+  return result;
 }
 
 /**
@@ -395,18 +451,19 @@ function opacitiesOf(column: Column, visuals: Map<string, PointVisual>): Map<str
   return result;
 }
 
-function Heading({ row, column, opacity }: { row: PlaceRow; column: Column; opacity: number }) {
+function Heading({ row, column, opacity, faded }: { row: PlaceRow; column: Column; opacity: number; faded: boolean }) {
   const [x, y] = column.positions.get(row.id) as Position;
   const text = textPlacement(column.side);
   return (
     <text
-      className="area"
+      className={`area${faded ? ' faded' : ''}`}
+      data-id={row.id}
       x={x + text.x}
       y={y + text.y}
       textAnchor={text.textAnchor}
       dominantBaseline="central"
       fill={row.color}
-      opacity={opacity}
+      opacity={opacity * (faded ? FADE : 1)}
     >
       {row.label.toUpperCase()}
     </text>
@@ -418,19 +475,20 @@ interface NameRowProps {
   column: Column;
   visual: PointVisual;
   selected: boolean;
+  faded: boolean;
   onSelect: () => void;
 }
 
 /** A point listed by name in its place's column. It grows from its inner end, so `pop` still works. */
-function NameRow({ point, column, visual, selected, onSelect }: NameRowProps) {
+function NameRow({ point, column, visual, selected, faded, onSelect }: NameRowProps) {
   const at = column.positions.get(point.id) as Position;
   const text = textPlacement(column.side);
   return (
     <g
-      className={`name${selected ? ' selected' : ''}`}
+      className={`name${selected ? ' selected' : ''}${faded ? ' faded' : ''}`}
       data-id={point.id}
       transform={`translate(${at.join(' ')}) scale(${visual.scale})`}
-      opacity={visual.opacity}
+      opacity={visual.opacity * (faded ? FADE : 1)}
       {...selectable(point, selected, onSelect)}
     >
       <text {...text} dominantBaseline="central">
@@ -487,10 +545,11 @@ interface MarkerProps {
   visual: PointVisual;
   thumbnail: string | null;
   selected: boolean;
+  faded: boolean;
   onSelect: () => void;
 }
 
-function Marker({ point, at, visual, thumbnail, selected, onSelect }: MarkerProps) {
+function Marker({ point, at, visual, thumbnail, selected, faded, onSelect }: MarkerProps) {
   const radius = radiusOf(point);
   const gap = radius + 6;
   const label = {
@@ -502,10 +561,10 @@ function Marker({ point, at, visual, thumbnail, selected, onSelect }: MarkerProp
 
   return (
     <g
-      className={`marker ambient-${point.ambient}`}
+      className={`marker ambient-${point.ambient}${faded ? ' faded' : ''}`}
       data-id={point.id}
       transform={`translate(${at.join(' ')}) scale(${visual.scale})`}
-      opacity={visual.opacity}
+      opacity={visual.opacity * (faded ? FADE : 1)}
       {...selectable(point, selected, onSelect)}
     >
       {point.marker === 'star' ? (
@@ -530,6 +589,75 @@ function Marker({ point, at, visual, thumbnail, selected, onSelect }: MarkerProp
           style={{ clipPath: 'circle(50%)' }}
         />
       )}
+      <text {...label} dominantBaseline="central">
+        {point.label}
+      </text>
+    </g>
+  );
+}
+
+const MILESTONE = { radius: 4, gap: 14, step: 16 };
+
+interface Milestone {
+  point: MapPoint;
+  at: Position;
+  visual: PointVisual;
+  label: { x: number; y: number; textAnchor: 'start' | 'middle' | 'end' };
+}
+
+/**
+ * Where the milestones in the scene are drawn. One in another place sits beside that place's dot, on the side away
+ * from its column, stacked when there are several; one without a place sits at its own position. One in the same
+ * place as its parent is not drawn, because the panel lists it.
+ */
+function layOutMilestones(
+  scene: Scene,
+  pointsById: Map<string, MapPoint>,
+  placesById: Map<string, Place>,
+  toScreen: (position: Position) => Position,
+): Milestone[] {
+  const stacked = new Map<string, number>();
+  return scene.points.flatMap(({ point, visual }) => {
+    if (!point.parent) return [];
+    const place = point.place === undefined ? undefined : placesById.get(point.place);
+    if (place && place.id === pointsById.get(point.parent)?.place) return [];
+    const { radius, gap, step } = MILESTONE;
+    if (!place) {
+      const label = {
+        right: { x: gap - 4, y: 0, textAnchor: 'start' },
+        left: { x: -gap + 4, y: 0, textAnchor: 'end' },
+        top: { x: 0, y: -gap, textAnchor: 'middle' },
+        bottom: { x: 0, y: gap, textAnchor: 'middle' },
+      }[point.labelSide] as Milestone['label'];
+      return { point, at: toScreen(point.at), visual, label };
+    }
+    const n = stacked.get(place.id) ?? 0;
+    stacked.set(place.id, n + 1);
+    const [x, y] = toScreen(place.at);
+    const { side } = place.column;
+    if (side === 'below') {
+      return { point, at: [x, y - gap - n * step], visual, label: { x: radius + 5, y: 0, textAnchor: 'start' } };
+    }
+    const away = side === 'right' ? -1 : 1;
+    return {
+      point,
+      at: [x + away * gap, y + n * step],
+      visual,
+      label: { x: away * (radius + 5), y: 0, textAnchor: away < 0 ? 'end' : 'start' },
+    };
+  });
+}
+
+/** A milestone of the selected point: a small dot with its name, drawn only while that point is selected. */
+function MilestoneMarker({ point, at, visual, label }: Milestone) {
+  return (
+    <g
+      className="milestone"
+      data-id={point.id}
+      transform={`translate(${at.join(' ')}) scale(${visual.scale})`}
+      opacity={visual.opacity}
+    >
+      <circle r={MILESTONE.radius} fill={point.color} />
       <text {...label} dominantBaseline="central">
         {point.label}
       </text>

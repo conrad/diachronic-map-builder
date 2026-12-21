@@ -32,7 +32,8 @@
   },
   "panel": {
     "incoming": "Shaped by",
-    "outgoing": "Shaped"
+    "outgoing": "Shaped",
+    "milestones": "Along the way"
   },
   "places": [
     {
@@ -151,6 +152,24 @@
       ]
     },
     {
+      "id": "dee-first-record",
+      "label": "First record",
+      "start": "1994",
+      "place": "city",
+      "parent": "dee-and-the-tide",
+      "color": "#5cb8ff",
+      "description": "Recorded in a dockside warehouse."
+    },
+    {
+      "id": "dee-hill-town-show",
+      "label": "Hill Town show",
+      "start": "1997",
+      "place": "town",
+      "parent": "dee-and-the-tide",
+      "color": "#5cb8ff",
+      "description": "Their first show away from the coast."
+    },
+    {
       "id": "mira-holt",
       "label": "Mira Holt",
       "start": "1980",
@@ -204,7 +223,8 @@
       "start": "1980",
       "visibility": "focus",
       "color": "#35d6a4",
-      "curve": 0.15
+      "curve": 0.15,
+      "dashed": true
     },
     {
       "id": "lou-pemba-to-cass-oduya",

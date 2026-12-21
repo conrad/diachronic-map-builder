@@ -1,4 +1,12 @@
-import { type DiachronicMap, formatSpan, type MapEdge, type MapPoint, type Media } from '../core/index.ts';
+import {
+  type DiachronicMap,
+  formatDate,
+  formatSpan,
+  type MapEdge,
+  type MapPoint,
+  type Media,
+  startOf,
+} from '../core/index.ts';
 import { embedUrl } from './embed.ts';
 import { paragraphs } from './paragraphs.ts';
 
@@ -93,7 +101,28 @@ export function DetailPanel({ point, links, points, panel, visibleIds, url, onSe
         ) : (
           <ConnectionList heading="Connections" edges={links} arrows {...shared} />
         ))}
+      <MilestoneList heading={panel?.milestones ?? 'Milestones'} point={point} points={points} />
     </aside>
+  );
+}
+
+/** Every milestone of the point in date order, whether or not it is on the map yet. */
+function MilestoneList({ heading, point, points }: { heading: string; point: MapPoint; points: MapPoint[] }) {
+  const milestones = points.filter((p) => p.parent === point.id).sort((a, b) => startOf(a.start) - startOf(b.start));
+  if (milestones.length === 0) return null;
+  return (
+    <section className="milestones">
+      <h3>{heading}</h3>
+      <ul>
+        {milestones.map((milestone) => (
+          <li key={milestone.id}>
+            <span className="when">{formatDate(milestone.start)}</span>
+            <span>{milestone.label}</span>
+            {milestone.description && <span className="detail">{milestone.description}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

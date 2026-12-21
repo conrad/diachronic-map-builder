@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { endOf, formatTime, sceneAt, startOf } from '../core/index.ts';
+import { endOf, focusOf, formatTime, sceneAt, startOf } from '../core/index.ts';
 import { DetailPanel } from './DetailPanel.tsx';
 import { Inspector } from './Inspector.tsx';
 import type { LoadedMap } from './loadMap.ts';
@@ -50,6 +50,12 @@ export function Player(loaded: LoadedMap) {
   const scene = useMemo(() => sceneAt(map, time, playing ? map.timeline.yearsPerSecond : 0), [map, time, playing]);
   // A point that has left the map takes its panel with it.
   const selected = scene.points.find(({ point }) => point.id === selectedId)?.point;
+  const focus = useMemo(() => focusOf(map, scene, selected?.id ?? null), [map, scene, selected]);
+  // Milestones stay hidden until the point they belong to is selected.
+  const shown = useMemo(() => {
+    const milestones = new Set(focus?.milestones.map((point) => point.id));
+    return { ...scene, points: scene.points.filter(({ point }) => !point.parent || milestones.has(point.id)) };
+  }, [scene, focus]);
 
   const select = (id: string | null) => {
     setSelectedId(id);
@@ -58,13 +64,14 @@ export function Player(loaded: LoadedMap) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLElement && event.target.closest('button, a, input, audio, video, [role=button]'))
-        return;
+      const target = event.target instanceof Element ? event.target : null;
+      // Escape closes the panel from anywhere except the controls that use it themselves.
+      if (event.key === 'Escape' && !target?.closest('input, audio, video')) setSelectedId(null);
+      if (target?.closest('button, a, input, audio, video, [role=button]')) return;
       if (event.key === ' ') {
         event.preventDefault();
         setPlaying(!playing);
       }
-      if (event.key === 'Escape') setSelectedId(null);
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
@@ -80,7 +87,8 @@ export function Player(loaded: LoadedMap) {
       <div className="stage">
         <MapView
           {...loaded}
-          scene={scene}
+          scene={shown}
+          focus={focus}
           selectedId={selected?.id ?? null}
           onSelect={select}
           inspector={inspecting ? <Inspector background={map.background} /> : null}
@@ -88,9 +96,11 @@ export function Player(loaded: LoadedMap) {
         {selected && (
           <DetailPanel
             point={selected}
-            links={scene.edges
-              .filter(({ edge }) => edge.from === selected.id || edge.to === selected.id)
-              .map((e) => e.edge)}
+            links={[
+              ...scene.edges.map((e) => e.edge).filter((edge) => edge.from === selected.id || edge.to === selected.id),
+              // Focus edges are only in the scene while arriving, so add the ones the selection draws.
+              ...(focus?.edges ?? []).filter((edge) => !scene.edges.some((e) => e.edge.id === edge.id)),
+            ]}
             points={map.points}
             panel={map.panel}
             visibleIds={new Set(scene.points.map(({ point }) => point.id))}
@@ -117,7 +127,9 @@ export function Player(loaded: LoadedMap) {
         time={time}
         label={formatTime(time, end - start)}
         playing={playing}
-        marks={map.points.map((point) => ({ id: point.id, time: startOf(point.start), color: point.color }))}
+        marks={map.points.flatMap((point) =>
+          point.parent ? [] : { id: point.id, time: startOf(point.start), color: point.color },
+        )}
         onSeek={seek}
         onPlayingChange={setPlaying}
       />

@@ -56,6 +56,20 @@ describe('placeRows', () => {
     expect(placeRows(map, new Set(['loose'])).size).toBe(0);
   });
 
+  it('never lists milestones', () => {
+    const withMilestone = fixtureMap({
+      edges: [],
+      places: [{ id: 'p', label: 'P', at: [0.5, 0.5] }],
+      points: [point('x', '1 CE', { place: 'p' }), point('x-home', '2 CE', { place: 'p', parent: 'x' })],
+    });
+    expect(
+      placeRows(withMilestone, new Set(['x', 'x-home']))
+        .get('p')
+        ?.map((row) => row.id),
+    ).toEqual(['x']);
+    expect(placeRows(withMilestone, new Set(['x-home'])).has('p')).toBe(false);
+  });
+
   it('colors a heading by its group, then by the place', () => {
     const rows = placeRows(map, everything).get('city') ?? [];
     const color = (id: string) => rows.find((row) => row.id === id)?.color;

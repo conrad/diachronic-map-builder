@@ -110,6 +110,29 @@ describe('checkMap', () => {
     expect(check({ places: [{ ...city, column: { at: [0.5, -1] } }] })).toEqual(['error places[0].column.at']);
   });
 
+  it('reports an off-map place once, not again for each point that takes its position', () => {
+    const places = [{ ...city, at: [2, 0.5] as [number, number] }];
+    expect(check({ places, points: [pointA, { ...pointB, at: undefined, place: 'city' }] })).toEqual([
+      'error places[0].at',
+    ]);
+  });
+
+  it('finds milestones with an unknown parent or a parent that is itself a milestone', () => {
+    expect(check({ points: [pointA, { ...pointB, parent: 'a' }], edges: [] })).toEqual([]);
+    expect(check({ points: [pointA, { ...pointB, parent: 'nowhere' }], edges: [] })).toEqual([
+      'error points[1].parent',
+    ]);
+    const c = { ...pointB, id: 'c', parent: 'b' };
+    expect(check({ points: [pointA, { ...pointB, parent: 'a' }, c], edges: [] })).toEqual(['error points[2].parent']);
+  });
+
+  it('finds edges to or from a milestone', () => {
+    expect(check({ points: [pointA, { ...pointB, parent: 'a' }] })).toEqual(['error edges[0].to']);
+    expect(check({ points: [pointA, { ...pointB, parent: 'a' }], edges: [{ ...edge, from: 'b', to: 'a' }] })).toEqual([
+      'error edges[0].from',
+    ]);
+  });
+
   it('finds impossible and invisible lifetimes', () => {
     expect(check({ points: [pointA, { ...pointB, end: '60 BCE' }], edges: [] })).toEqual(['error points[1].end']);
     expect(check({ points: [{ ...pointA, start: '1800', end: undefined }], edges: [] })).toEqual(['warning points[0]']);

@@ -233,6 +233,24 @@ text.area {
   text-decoration: underline;
 }
 
+.milestone {
+  pointer-events: none;
+}
+
+.milestone circle {
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+
+.milestone text {
+  font: italic 11px var(--sans);
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
 text.area {
   font: 700 10px var(--sans);
   letter-spacing: 0.06em;
@@ -396,6 +414,12 @@ text.area {
   display: block;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.panel .milestones li span:not(.when, .detail) {
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .timeline {

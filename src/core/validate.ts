@@ -68,7 +68,25 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
   map.points.forEach((point, i) => {
     const path = `points[${i}]`;
     checkLifetime(path, point);
-    checkPosition(`${path}.at`, point.id, point.at);
+    // A point that takes its position from its place would only repeat the place's own error.
+    const home = map.places.find((p) => p.id === point.place);
+    if (!home || home.at[0] !== point.at[0] || home.at[1] !== point.at[1]) {
+      checkPosition(`${path}.at`, point.id, point.at);
+    }
+    if (point.parent !== undefined) {
+      const parent = map.points.find((p) => p.id === point.parent);
+      if (!parent) {
+        const ids = map.points.map((p) => p.id).join(', ');
+        add('error', `${path}.parent`, `There is no point with id "${point.parent}".`, `Point ids: ${ids}`);
+      } else if (parent.parent !== undefined) {
+        add(
+          'error',
+          `${path}.parent`,
+          `"${parent.id}" is itself a milestone of "${parent.parent}".`,
+          'A milestone belongs to a point that is not a milestone.',
+        );
+      }
+    }
     if (point.group !== undefined) {
       const place = map.places.find((p) => p.id === point.place);
       if (!place) {
@@ -102,6 +120,15 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
       if (!point) {
         const ids = map.points.map((p) => p.id).join(', ');
         add('error', `${path}.${side}`, `There is no point with id "${edge[side]}".`, `Point ids: ${ids || '(none)'}`);
+        continue;
+      }
+      if (point.parent !== undefined) {
+        add(
+          'error',
+          `${path}.${side}`,
+          `"${point.id}" is a milestone of "${point.parent}", and milestones have no connections.`,
+          'Connect the point it belongs to instead.',
+        );
         continue;
       }
       // A line drawn over timeline years may set out before its destination appears, but not arrive before.

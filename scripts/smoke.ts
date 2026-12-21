@@ -119,6 +119,21 @@ const placesSteps: Record<string, () => Promise<void>> = {
       await page.locator('.card').first().waitFor({ timeout: 5000 });
       await page.locator('[data-id=north-shore-to-mira-holt]').waitFor({ timeout: 5000 });
     }),
+
+  'selecting fades unrelated items': () =>
+    withPage('?map=places-demo&t=1999', async (page) => {
+      await mapReady(page);
+      assert.equal(await page.locator('.faded').count(), 0, 'nothing faded before selecting');
+      await page.locator('.name[data-id=dee-and-the-tide]').click();
+      await page.locator('.faded').first().waitFor();
+      await page.getByRole('complementary').getByRole('heading', { name: 'Along the way' }).waitFor();
+      await page.locator('.milestone[data-id=dee-hill-town-show]').waitFor();
+      assert.equal(await page.locator('.milestone[data-id=dee-first-record]').count(), 0, 'home milestone not drawn');
+      await page.keyboard.press('Escape');
+      await page.getByRole('complementary').waitFor({ state: 'detached' });
+      assert.equal(await page.locator('.faded').count(), 0, 'nothing faded after Escape');
+      assert.equal(await page.locator('.milestone').count(), 0, 'milestones hidden after Escape');
+    }),
 };
 if (hasPlacesDemo) Object.assign(steps, placesSteps);
 

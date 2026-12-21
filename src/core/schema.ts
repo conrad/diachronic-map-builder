@@ -93,6 +93,12 @@ const point = z.strictObject({
     .optional()
     .describe("Place id. The point is listed by name in that place's column instead of drawn as a marker at `at`."),
   group: z.string().optional().describe('Id of a group declared by the place. Its name is listed under that heading.'),
+  parent: z
+    .string()
+    .optional()
+    .describe(
+      "Id of another point. Makes this point a milestone of it: listed in that point's panel, and drawn only while it is selected.",
+    ),
   marker: z
     .enum(['dot', 'star'])
     .default('dot')
