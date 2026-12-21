@@ -124,12 +124,14 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
   // A narrow map shows each place as a circle with a count, and leaves the names to the panel.
   const compact = size.width > 0 && size.width < COMPACT_WIDTH;
   // Edges meet a listed name at its inner end, beside the place dot, or the edge of its place's circle.
+  const columnOf = new Map<string, Column>();
   for (const column of columns) {
     const radius = circleRadius(countOf(column));
     for (const row of column.rows) {
       if (row.kind !== 'point') continue;
       positions.set(row.id, compact ? column.dot : (column.positions.get(row.id) as Position));
       markerRadius.set(row.id, compact ? radius : 0);
+      columnOf.set(row.id, column);
     }
   }
   // Which way a card opens: away from the column its point is listed in, and above anything else.
@@ -208,10 +210,16 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
           />
         ))}
         {edges.map(({ edge, visual }) => {
+          const from = positions.get(edge.from) as Position;
+          const to = positions.get(edge.to) as Position;
+          const column = columnOf.get(edge.from);
+          const sameColumn = column !== undefined && column === columnOf.get(edge.to);
+          // Both ends share a circle, so the line would have no length.
+          if (sameColumn && compact) return null;
           const { path, tip, angle } = edgeGeometry(
-            positions.get(edge.from) as Position,
-            positions.get(edge.to) as Position,
-            edge.curve,
+            from,
+            to,
+            sameColumn ? columnCurve(column, from, to) : edge.curve,
             visual.drawn,
             edge.arrow ? (markerRadius.get(edge.to) ?? 0) + 3 : 0,
           );
@@ -336,6 +344,9 @@ const HEADING_GAP = 5;
 const DOT_GAP = 16;
 /** From the inner end of a row, where its leader line stops, to its text. */
 const NAME_GAP = 5;
+/** How far an edge between two names of one column bows out: a base, and a share of the distance between them. */
+const ARC_DEPTH = 10;
+const ARC_GROWTH = 0.45;
 
 type PointVisual = Scene['points'][number]['visual'];
 type Side = Place['column']['side'];
@@ -387,6 +398,20 @@ function layOutPlaces(
     }
     return { place, dot, side, rows, positions: rowPositions(rows, anchor, side) };
   });
+}
+
+/**
+ * The curve for an edge between two names in one column. Their inner ends line up, so a straight line would run along
+ * the column's edge. This bows it out on the dot side, away from the names, further the more rows apart they are, so
+ * that several edges from one name stay apart.
+ */
+function columnCurve(column: Column, from: Position, to: Position): number {
+  const dy = to[1] - from[1];
+  if (dy === 0) return 0;
+  const depth = ARC_DEPTH + Math.abs(dy) * ARC_GROWTH;
+  // A quadratic curve reaches halfway to its control point, which edgeGeometry puts dy * curve to the side.
+  const outward = column.side === 'left' ? 1 : -1;
+  return (outward * 2 * depth) / dy;
 }
 
 /** Where a row's text goes relative to its inner end, and how it is aligned. */
