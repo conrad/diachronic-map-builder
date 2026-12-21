@@ -74,6 +74,23 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
     return () => observer.disconnect();
   }, []);
 
+  // Cards are measured in the font they are drawn in: the map's theme font, set on the player, not the page's.
+  const [sans, setSans] = useState('sans-serif');
+  useLayoutEffect(() => {
+    const style = getComputedStyle(svg.current as SVGSVGElement);
+    setSans(style.getPropertyValue('--sans').trim() || style.fontFamily);
+  }, [map.theme]);
+  // A font that finishes loading measures differently from the fallback that stood in for it.
+  const [, setFontsLoaded] = useState(0);
+  useEffect(() => {
+    const remeasure = () => {
+      widths.clear();
+      setFontsLoaded((count) => count + 1);
+    };
+    document.fonts.addEventListener('loadingdone', remeasure);
+    return () => document.fonts.removeEventListener('loadingdone', remeasure);
+  }, []);
+
   useEffect(() => {
     const element = svg.current as SVGSVGElement;
     // React attaches wheel listeners passively, which would not allow preventDefault.
@@ -314,6 +331,7 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
               anchor={positions.get(point.id) as Position}
               side={cardSides.get(point.id)}
               image={thumbnailOf(point, url)}
+              sans={sans}
             />
           ) : null,
         )}
@@ -735,12 +753,20 @@ function MilestoneMarker({ point, at, visual, label }: Milestone) {
 const CARD = { width: 225, minHeight: 70, image: 54, pad: 8, gap: 20, lift: 90, titleLine: 16, line: 15 };
 
 let canvas: CanvasRenderingContext2D | null = null;
+/** Widths already measured, by font and text. Cleared when a font finishes loading. */
+const widths = new Map<string, number>();
 /** Width in pixels of text in the given font, measured rather than guessed from character counts. */
 function measure(text: string, font: string): number {
-  canvas ??= document.createElement('canvas').getContext('2d');
-  if (!canvas) return text.length * 7;
-  canvas.font = font;
-  return canvas.measureText(text).width;
+  const key = `${font}|${text}`;
+  let width = widths.get(key);
+  if (width === undefined) {
+    canvas ??= document.createElement('canvas').getContext('2d');
+    if (!canvas) return text.length * 7;
+    canvas.font = font;
+    width = canvas.measureText(text).width;
+    widths.set(key, width);
+  }
+  return width;
 }
 
 /** The text cut with an ellipsis until it fits. */
@@ -775,17 +801,18 @@ interface CardProps {
   /** The side of the column the point is listed in, or undefined when it is a plain marker. */
   side: Side | undefined;
   image: string | null;
+  /** The font family the card's text is drawn in. */
+  sans: string;
 }
 
 /**
  * A card announcing an arrival. It grows from the point's anchor, beside the name or above the marker. The name
  * wraps to two lines and the rest is cut with an ellipsis, so nothing draws outside the card.
  */
-function Card({ point, visual, anchor, side, image }: CardProps) {
+function Card({ point, visual, anchor, side, image, sans }: CardProps) {
   const { width, pad } = CARD;
   const textLeft = pad + (image ? CARD.image + pad : 0);
   const room = width - textLeft - pad;
-  const sans = typeof document === 'undefined' ? 'sans-serif' : getComputedStyle(document.body).fontFamily;
   const titles = wrap(point.label, room, `700 13px ${sans}`, 2);
   const lines = (point.card ?? []).map((line) => ellipsize(line, room, `11px ${sans}`));
   const content = titles.length * CARD.titleLine + lines.length * CARD.line;
@@ -820,7 +847,7 @@ function Card({ point, visual, anchor, side, image }: CardProps) {
         )}
         {titles.map((line, i) => (
           <text
-            key={line}
+            key={`title-${i}`}
             className="card-title"
             x={x + textLeft}
             y={top + CARD.titleLine * (i + 0.5)}
@@ -831,7 +858,7 @@ function Card({ point, visual, anchor, side, image }: CardProps) {
         ))}
         {lines.map((line, i) => (
           <text
-            key={line}
+            key={`line-${i}`}
             className="card-line"
             x={x + textLeft}
             y={top + titles.length * CARD.titleLine + CARD.line * (i + 0.5)}
