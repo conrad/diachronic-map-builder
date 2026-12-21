@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { startOf } from './dates.ts';
 import { fixtureMap } from './fixture.ts';
+import { pointPresets } from './presets.ts';
 import { sceneAt } from './scene.ts';
 
 const map = fixtureMap();
@@ -69,5 +70,57 @@ describe('territories', () => {
 
   it('settle on the new shape alone', () => {
     expect(layers(year(30))).toEqual([{ geometry: 'geometry/two.geojson', color: '#445566', opacity: 1 }]);
+  });
+});
+
+describe('arrival cards', () => {
+  const cardMap = (speedTarget = { preset: 'card' as const, ms: 1000, easing: 'linear' as const }) =>
+    fixtureMap({
+      points: [
+        { id: 'a', label: 'A', at: [0.25, 0.5], start: '50 BCE' },
+        { id: 'b', label: 'B', at: [0.75, 0.5], start: '50 BCE', enter: speedTarget },
+      ],
+      edges: [{ id: 'a-b', from: 'a', to: 'b', start: '50 BCE', visibility: 'focus' }],
+    });
+  const edgesAt = (m: ReturnType<typeof cardMap>, time: number, speed: number) => sceneAt(m, time, speed).edges;
+
+  it('a focus edge is absent when paused', () => {
+    expect(edgesAt(cardMap(), year(-50) + 0.2, 0)).toEqual([]);
+    expect(edgesAt(cardMap(), year(-50) + 0.2, 10)).toHaveLength(1);
+  });
+
+  it('a focus edge draws in while its target arrives during play, and leaves when the arrival ends', () => {
+    const m = cardMap();
+    // 1000 ms at 1 year per second lasts 1 year.
+    const early = edgesAt(m, year(-50) + 0.2, 1)[0];
+    expect(early?.visual.drawn).toBeCloseTo(0.5);
+    expect(early?.visual.opacity).toBe(1);
+    expect(edgesAt(m, year(-50) + 0.9, 1)[0]?.visual.opacity).toBeCloseTo(0.5);
+    expect(edgesAt(m, year(-50) + 1.1, 1)).toEqual([]);
+  });
+
+  it('a focus edge is absent when the target has no length', () => {
+    expect(edgesAt(cardMap({ preset: 'card', ms: 0, easing: 'linear' }), year(-50), 10)).toEqual([]);
+  });
+
+  it('the card preset rises, holds and shrinks', () => {
+    const at = (p: number) => pointPresets.card(p).card;
+    expect(at(0.04)).toBeCloseTo(0.5);
+    expect(at(0.5)).toBe(1);
+    expect(at(0.9)).toBeCloseTo(0.5);
+  });
+
+  it('existing presets report card 0', () => {
+    for (const name of ['none', 'fade', 'pop'] as const) expect(pointPresets[name](0.5).card).toBe(0);
+  });
+
+  it('defaults the card preset to 3500 ms, unless ms or years is given', () => {
+    const enter = (value: object) =>
+      fixtureMap({ points: [{ id: 'a', label: 'A', at: [0, 0], start: '1 CE', enter: value }] } as never).points[0]
+        ?.enter;
+    expect(enter({ preset: 'card' })).toMatchObject({ ms: 3500 });
+    expect(enter({ preset: 'card', ms: 800 })).toMatchObject({ ms: 800 });
+    expect(enter({ preset: 'card', years: 2 })).toMatchObject({ years: 2 });
+    expect(enter({ preset: 'pop' })).toMatchObject({ ms: 500 });
   });
 });

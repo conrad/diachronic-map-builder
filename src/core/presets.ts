@@ -6,6 +6,8 @@
 export interface PointVisual {
   opacity: number;
   scale: number;
+  /** How far an arrival card has grown, from 0 (none) to 1. */
+  card: number;
 }
 
 export interface EdgeVisual {
@@ -15,10 +17,16 @@ export interface EdgeVisual {
 }
 
 export const pointPresets = {
-  none: () => ({ opacity: 1, scale: 1 }),
-  fade: (p) => ({ opacity: p, scale: 1 }),
+  none: () => ({ opacity: 1, scale: 1, card: 0 }),
+  fade: (p) => ({ opacity: p, scale: 1, card: 0 }),
   // Grows to 1.25x at 70% progress, then settles.
-  pop: (p) => ({ opacity: Math.min(1, p * 2), scale: p < 0.7 ? (p / 0.7) * 1.25 : 1.25 - ((p - 0.7) / 0.3) * 0.25 }),
+  pop: (p) => ({
+    opacity: Math.min(1, p * 2),
+    scale: p < 0.7 ? (p / 0.7) * 1.25 : 1.25 - ((p - 0.7) / 0.3) * 0.25,
+    card: 0,
+  }),
+  // The point appears at once, and a card with its name and image grows, holds and shrinks.
+  card: (p) => ({ opacity: Math.min(1, p * 10), scale: 1, card: p < 0.8 ? Math.min(1, p / 0.08) : (1 - p) / 0.2 }),
 } satisfies Record<string, (p: number) => PointVisual>;
 
 export const edgePresets = {

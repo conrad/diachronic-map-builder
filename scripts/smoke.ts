@@ -17,6 +17,7 @@ async function withPage(query: string, run: (page: Awaited<ReturnType<typeof ope
   await page.close();
 }
 
+const hasPlacesDemo = mapNames().includes('places-demo');
 const hasFeatureDemo = mapNames().includes('feature-demo');
 
 const steps: Record<string, () => Promise<void>> = {
@@ -106,6 +107,20 @@ const featureSteps: Record<string, () => Promise<void>> = {
     }),
 };
 if (hasFeatureDemo) Object.assign(steps, featureSteps);
+
+// These steps use places-demo.
+const placesSteps: Record<string, () => Promise<void>> = {
+  'an arrival card shows while playing': () =>
+    // Mira Holt arrives in 1980, half a second after this.
+    withPage('?map=places-demo&t=1979', async (page) => {
+      await mapReady(page);
+      assert.equal(await page.locator('.card').count(), 0, 'no card while paused');
+      await page.getByRole('button', { name: 'Play' }).click();
+      await page.locator('.card').first().waitFor({ timeout: 5000 });
+      await page.locator('[data-id=north-shore-to-mira-holt]').waitFor({ timeout: 5000 });
+    }),
+};
+if (hasPlacesDemo) Object.assign(steps, placesSteps);
 
 let failed = false;
 try {

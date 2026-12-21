@@ -28,7 +28,7 @@
   "timeline": {
     "start": "1970",
     "end": "2000",
-    "yearsPerSecond": 10
+    "yearsPerSecond": 2
   },
   "panel": {
     "incoming": "Shaped by",
@@ -116,7 +116,11 @@
       "start": "1984",
       "place": "city",
       "group": "docks",
-      "color": "#5cb8ff"
+      "color": "#5cb8ff",
+      "enter": {
+        "preset": "card"
+      },
+      "card": ["Drummer from the docks"]
     },
     {
       "id": "first-festival",
@@ -133,14 +137,29 @@
       "start": "1991",
       "place": "city",
       "group": "docks",
-      "color": "#5cb8ff"
+      "color": "#5cb8ff",
+      "enter": {
+        "preset": "card"
+      },
+      "card": ["Band with a fan base", "Debut tour of the island"],
+      "media": [
+        {
+          "type": "image",
+          "src": "assets/island.svg",
+          "alt": "The island"
+        }
+      ]
     },
     {
       "id": "mira-holt",
       "label": "Mira Holt",
       "start": "1980",
       "place": "town",
-      "color": "#b39ddb"
+      "color": "#b39ddb",
+      "enter": {
+        "preset": "card"
+      },
+      "card": ["Hill Town singer", "First record, 1980"]
     },
     {
       "id": "jon-ferris",
@@ -177,6 +196,33 @@
       "start": "1991",
       "color": "#35d6a4",
       "label": "Mentored"
+    },
+    {
+      "id": "north-shore-to-mira-holt",
+      "from": "north-shore",
+      "to": "mira-holt",
+      "start": "1980",
+      "visibility": "focus",
+      "color": "#35d6a4",
+      "curve": 0.15
+    },
+    {
+      "id": "lou-pemba-to-cass-oduya",
+      "from": "lou-pemba",
+      "to": "cass-oduya",
+      "start": "1984",
+      "visibility": "focus",
+      "color": "#35d6a4",
+      "curve": 0.15
+    },
+    {
+      "id": "the-lanterns-to-dee-and-the-tide",
+      "from": "the-lanterns",
+      "to": "dee-and-the-tide",
+      "start": "1991",
+      "visibility": "focus",
+      "color": "#35d6a4",
+      "curve": 0.15
     }
   ]
 }

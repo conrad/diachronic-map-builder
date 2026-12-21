@@ -80,6 +80,17 @@ function territoryAt(territory: Territory, time: number, playbackSpeed: number):
   return { territory, opacity: territory.opacity * life.amount, layers };
 }
 
+/** A focus edge's look while its `to` point is arriving during play, or null when it should not be drawn. */
+function arrivalLine(map: DiachronicMap, edge: MapEdge, time: number, playbackSpeed: number): EdgeVisual | null {
+  const target = map.points.find((point) => point.id === edge.to);
+  if (!target || playbackSpeed <= 0) return null;
+  const length = lengthInYears(target.enter, playbackSpeed);
+  const start = startOf(target.start);
+  if (length <= 0 || time < start || time >= start + length) return null;
+  const p = (time - start) / length;
+  return { drawn: Math.min(1, p / 0.4), opacity: p < 0.8 ? 1 : (1 - p) / 0.2 };
+}
+
 /**
  * The scene at an axis position (see dates.ts). Pure: the same arguments always give the same scene.
  *
@@ -91,7 +102,10 @@ export function sceneAt(map: DiachronicMap, time: number, playbackSpeed = 0): Sc
     territories: map.territories.flatMap((territory) => territoryAt(territory, time, playbackSpeed) ?? []),
     edges: map.edges.flatMap((edge) => {
       const life = presence(edge, time, playbackSpeed);
-      return life ? { edge, visual: edgePresets[life.preset](life.amount) } : [];
+      if (!life) return [];
+      if (edge.visibility === 'always') return { edge, visual: edgePresets[life.preset](life.amount) };
+      const visual = arrivalLine(map, edge, time, playbackSpeed);
+      return visual ? { edge, visual } : [];
     }),
     points: map.points.flatMap((point) => {
       const life = presence(point, time, playbackSpeed);

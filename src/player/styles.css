@@ -558,3 +558,24 @@ text.area {
     animation: none;
   }
 }
+
+.card {
+  pointer-events: none;
+}
+
+.card-box {
+  fill: var(--paper);
+  stroke: var(--rule);
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 25%));
+}
+
+.card-title {
+  font: 700 13px var(--sans);
+  fill: var(--ink);
+}
+
+.card-line {
+  font: 11px var(--sans);
+  fill: var(--muted);
+}

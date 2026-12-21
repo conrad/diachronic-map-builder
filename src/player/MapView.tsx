@@ -125,6 +125,11 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
       markerRadius.set(row.id, 0);
     }
   }
+  // Which way a card opens: away from the column its point is listed in, and above anything else.
+  const cardSides = new Map<string, Side>();
+  for (const column of columns) {
+    for (const row of column.rows) if (row.kind === 'point') cardSides.set(row.id, column.side);
+  }
   const pointsById = new Map(map.points.map((point) => [point.id, point]));
 
   return (
@@ -174,7 +179,7 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
         </g>
         {/* Edges and points are placed in screen space so they keep their size at any zoom. */}
         {columns.map((column) => (
-          <PlaceDot key={column.place.id} column={column} visuals={visuals} />
+          <PlaceDot key={column.place.id} column={column} visuals={visuals} opacities={opacitiesOf(column, visuals)} />
         ))}
         {scene.edges.map(({ edge, visual }) => {
           const { path, tip, angle } = edgeGeometry(
@@ -220,7 +225,7 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
         {columns.map((column) =>
           column.rows.map((row) =>
             row.kind === 'heading' ? (
-              <Heading key={row.id} row={row} column={column} />
+              <Heading key={row.id} row={row} column={column} opacity={opacitiesOf(column, visuals).get(row.id) ?? 1} />
             ) : (
               <NameRow
                 key={row.id}
@@ -232,6 +237,18 @@ export function MapView({ map, url, shapes, scene, selectedId, onSelect, inspect
               />
             ),
           ),
+        )}
+        {scene.points.map(({ point, visual }) =>
+          visual.card > 0 ? (
+            <Card
+              key={point.id}
+              point={point}
+              visual={visual}
+              anchor={positions.get(point.id) as Position}
+              side={cardSides.get(point.id)}
+              image={thumbnailOf(point, url)}
+            />
+          ) : null,
         )}
         {inspector && <g transform={`translate(${current.x} ${current.y}) scale(${current.k})`}>{inspector}</g>}
       </svg>
@@ -320,7 +337,15 @@ function leaderPath([x0, y0]: Position, [x1, y1]: Position, side: Side): string 
 }
 
 /** The place dot and the leader lines from it to each name, drawn under edges and names. */
-function PlaceDot({ column, visuals }: { column: Column; visuals: Map<string, PointVisual> }) {
+function PlaceDot({
+  column,
+  visuals,
+  opacities,
+}: {
+  column: Column;
+  visuals: Map<string, PointVisual>;
+  opacities: Map<string, number>;
+}) {
   const { place, dot, side, rows, positions } = column;
   return (
     <g className="place" data-id={place.id}>
@@ -335,12 +360,42 @@ function PlaceDot({ column, visuals }: { column: Column; visuals: Map<string, Po
           />
         ) : null,
       )}
-      <circle cx={dot[0]} cy={dot[1]} r={4.5} fill={place.color ?? '#7a1f1f'} className="place-dot" />
+      <circle
+        cx={dot[0]}
+        cy={dot[1]}
+        r={4.5}
+        fill={place.color ?? '#7a1f1f'}
+        className="place-dot"
+        opacity={opacities.get(place.id) ?? 1}
+      />
     </g>
   );
 }
 
-function Heading({ row, column }: { row: PlaceRow; column: Column }) {
+/**
+ * How present a place's dot and each of its headings are: as much as the most present name they belong to, so a
+ * new place or group never shows before its first name does. Keyed by place id and heading id.
+ */
+function opacitiesOf(column: Column, visuals: Map<string, PointVisual>): Map<string, number> {
+  const result = new Map<string, number>();
+  let heading: string | null = null;
+  let all = 0;
+  for (const row of column.rows) {
+    if (row.kind === 'heading') {
+      heading = row.id;
+      result.set(row.id, 0);
+      continue;
+    }
+    const opacity = visuals.get(row.id)?.opacity ?? 0;
+    all = Math.max(all, opacity);
+    // Ungrouped names come first, before any heading.
+    if (heading) result.set(heading, Math.max(result.get(heading) ?? 0, opacity));
+  }
+  result.set(column.place.id, all);
+  return result;
+}
+
+function Heading({ row, column, opacity }: { row: PlaceRow; column: Column; opacity: number }) {
   const [x, y] = column.positions.get(row.id) as Position;
   const text = textPlacement(column.side);
   return (
@@ -351,6 +406,7 @@ function Heading({ row, column }: { row: PlaceRow; column: Column }) {
       textAnchor={text.textAnchor}
       dominantBaseline="central"
       fill={row.color}
+      opacity={opacity}
     >
       {row.label.toUpperCase()}
     </text>
@@ -477,6 +533,56 @@ function Marker({ point, at, visual, thumbnail, selected, onSelect }: MarkerProp
       <text {...label} dominantBaseline="central">
         {point.label}
       </text>
+    </g>
+  );
+}
+
+const CARD = { width: 225, height: 70, image: 54, pad: 8, gap: 20, lift: 90 };
+
+interface CardProps {
+  point: MapPoint;
+  visual: PointVisual;
+  anchor: Position;
+  /** The side of the column the point is listed in, or undefined when it is a plain marker. */
+  side: Side | undefined;
+  image: string | null;
+}
+
+/** A card announcing an arrival. It grows from the point's anchor, beside the name or above the marker. */
+function Card({ point, visual, anchor, side, image }: CardProps) {
+  const { width, height, pad } = CARD;
+  let x = -width / 2;
+  let y = -CARD.lift - height / 2;
+  if (side === 'right') [x, y] = [-CARD.gap - width, -height / 2];
+  else if (side === 'left') [x, y] = [CARD.gap, -height / 2];
+  const textX = x + pad + (image ? CARD.image + pad : 0);
+  return (
+    <g
+      className="card"
+      data-id={point.id}
+      transform={`translate(${anchor.join(' ')}) scale(${visual.card})`}
+      opacity={Math.min(1, visual.card * 2)}
+    >
+      <rect className="card-box" x={x} y={y} width={width} height={height} rx={8} />
+      {image && (
+        <image
+          href={image}
+          x={x + pad}
+          y={y + (height - CARD.image) / 2}
+          width={CARD.image}
+          height={CARD.image}
+          preserveAspectRatio="xMidYMid slice"
+          style={{ clipPath: 'inset(0 round 6px)' }}
+        />
+      )}
+      <text className="card-title" x={textX} y={y + (point.card?.length ? 20 : height / 2)} dominantBaseline="central">
+        {point.label}
+      </text>
+      {point.card?.map((line, i) => (
+        <text key={line} className="card-line" x={textX} y={y + 40 + i * 15} dominantBaseline="central">
+          {line}
+        </text>
+      ))}
     </g>
   );
 }

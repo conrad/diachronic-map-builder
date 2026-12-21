@@ -81,6 +81,8 @@ const lifetime = {
   end: date.optional().describe('Visible through the end of this date. Omit to stay until the timeline ends.'),
 };
 
+const CARD_MS = 3500;
+
 const point = z.strictObject({
   id,
   label: z.string().min(1),
@@ -102,7 +104,20 @@ const point = z.strictObject({
     .enum(['right', 'left', 'top', 'bottom'])
     .default('right')
     .describe('Change to avoid overlapping labels.'),
-  enter: animation(keysOf(pointPresets), 'pop', 500),
+  card: z
+    .array(z.string())
+    .max(2)
+    .optional()
+    .describe('Up to two lines under the name on the arrival card. Used by the `card` enter preset.'),
+  // `animation` has one default, so the card preset's longer one is filled in before it runs.
+  enter: z.preprocess(
+    (raw) => {
+      const given = raw as { preset?: unknown; ms?: unknown; years?: unknown } | null | undefined;
+      const longer = given?.preset === 'card' && given.ms === undefined && given.years === undefined;
+      return longer ? { ...given, ms: CARD_MS } : raw;
+    },
+    animation(keysOf(pointPresets), 'pop', 500),
+  ),
   exit: animation(keysOf(pointPresets), 'fade', 400),
   ambient: z.enum(['none', 'pulse']).default('none').describe('Loops while the point is visible.'),
 });
@@ -118,6 +133,10 @@ const edge = z.strictObject({
     .string()
     .optional()
     .describe('A URL or citation for the connection. Shown as a link only when it starts with https://.'),
+  visibility: z
+    .enum(['always', 'focus'])
+    .default('always')
+    .describe('"focus" draws the line only while the `to` point is arriving during play.'),
   color: color.default('#7a1f1f'),
   width: z.number().positive().default(2.5).describe('Screen pixels.'),
   dashed: z.boolean().default(false),

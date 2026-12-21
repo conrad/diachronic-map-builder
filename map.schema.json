@@ -607,6 +607,14 @@
               "bottom"
             ]
           },
+          "card": {
+            "description": "Up to two lines under the name on the arrival card. Used by the `card` enter preset.",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "enter": {
             "default": {
               "preset": "pop"
@@ -618,7 +626,8 @@
                 "enum": [
                   "none",
                   "fade",
-                  "pop"
+                  "pop",
+                  "card"
                 ]
               },
               "ms": {
@@ -658,7 +667,8 @@
                 "enum": [
                   "none",
                   "fade",
-                  "pop"
+                  "pop",
+                  "card"
                 ]
               },
               "ms": {
@@ -808,6 +818,15 @@
           "source": {
             "description": "A URL or citation for the connection. Shown as a link only when it starts with https://.",
             "type": "string"
+          },
+          "visibility": {
+            "default": "always",
+            "description": "\"focus\" draws the line only while the `to` point is arriving during play.",
+            "type": "string",
+            "enum": [
+              "always",
+              "focus"
+            ]
           },
           "color": {
             "default": "#7a1f1f",
