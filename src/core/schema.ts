@@ -186,22 +186,31 @@ const theme = z
         rule: color.optional().describe('Lines and borders.'),
         accent: color.optional().describe('Highlights and selection.'),
         stage: color.optional().describe('Behind the map image.'),
-        panel: color.optional().describe('Background of the detail panel.'),
+        panel: color.optional().describe('Background of the detail panel. Follows page when not set.'),
       })
-      .optional(),
+      .optional()
+      .describe('Player colors, each a 6-digit hex.'),
     fonts: z
       .strictObject({
         body: z.string().optional().describe('CSS font-family for text.'),
         display: z.string().optional().describe('CSS font-family for titles and labels.'),
       })
-      .optional(),
+      .optional()
+      .describe('CSS font-family stacks.'),
     fontFiles: z
       .array(
         z.strictObject({
-          family: z.string().min(1),
-          src: z.string().regex(/^assets\//, 'src is a path starting with "assets/"'),
-          weight: z.string().optional().describe('CSS font-weight, such as "400" or "400 700".'),
-          style: z.enum(['normal', 'italic']).optional(),
+          family: z.string().min(1).describe('The font-family name to use in fonts.body or fonts.display.'),
+          src: z
+            .string()
+            .regex(/^assets\//, 'src is a path starting with "assets/"')
+            .describe('Path to the font file, starting with "assets/".'),
+          weight: z
+            .string()
+            .regex(/^(normal|bold|\d{3}( \d{3})?)$/, 'weight is "normal", "bold", "400", or a range like "400 700"')
+            .optional()
+            .describe('CSS font-weight, such as "400" or "400 700".'),
+          style: z.enum(['normal', 'italic']).optional().describe('CSS font-style.'),
         }),
       )
       .optional()

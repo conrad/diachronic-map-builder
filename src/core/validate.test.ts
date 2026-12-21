@@ -117,6 +117,12 @@ describe('checkMap', () => {
     expect(issues.map(({ severity, path }) => `${severity} ${path}`)).toEqual(['error theme.fontFiles[0].src']);
   });
 
+  it('rejects a font weight that is not CSS-safe', () => {
+    const font = { family: 'X', src: 'assets/x.woff2' };
+    expect(() => fixtureMap({ theme: { fontFiles: [{ ...font, weight: '400;}' }] } })).toThrow();
+    expect(() => fixtureMap({ theme: { fontFiles: [{ ...font, weight: '400 700' }] } })).not.toThrow();
+  });
+
   it('accepts a background narrowed by its standard parallel', () => {
     const width = Math.round(59 * Math.cos((38 * Math.PI) / 180) * 20);
     const projection = { type: 'equirectangular' as const, west: -10, south: 30, east: 49, north: 56 };

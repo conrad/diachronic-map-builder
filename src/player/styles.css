@@ -55,6 +55,7 @@ h3 {
 
 .player {
   /* Repeated here so a map's theme variables, set on this element, reach the text and page. */
+  --panel: var(--paper);
   color: var(--ink);
   background: var(--paper);
   font: 15px / 1.5 var(--sans);
