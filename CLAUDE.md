@@ -18,6 +18,9 @@ TypeScript core works out what is visible at a given moment, and a React + SVG p
 | `pnpm schema`                            | Regenerates `map.schema.json`.                                                          |
 | `pnpm dev`                               | The player, with a coordinate inspector. Opens maps at `?map=<name>&t=<axis position>`. |
 
+Every command reads maps from `DIACHRONIC_MAPS`, an absolute path to a folder of map folders (default: `maps/` here), so
+another repo can keep its own. `pnpm build` writes to `DIACHRONIC_OUT` (default: `dist`).
+
 ## Layout
 
 - `src/core/`: pure TypeScript with no DOM, React or file access. Scripts and player both import it.

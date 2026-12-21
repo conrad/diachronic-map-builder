@@ -17,16 +17,23 @@ async function withPage(query: string, run: (page: Awaited<ReturnType<typeof ope
   await page.close();
 }
 
+const hasFeatureDemo = mapNames().includes('feature-demo');
+
 const steps: Record<string, () => Promise<void>> = {
   'the index lists every map': () =>
     withPage('', async (page) => {
+      // A lone map opens directly instead of showing the index.
+      if (mapNames().length === 1) return mapReady(page);
       for (const name of mapNames()) await page.getByRole('link', { name, exact: true }).waitFor();
     }),
 
   'every map renders': async () => {
     for (const name of mapNames()) await withPage(`?map=${name}`, mapReady);
   },
+};
 
+// These steps use feature-demo, so they only run where that map exists.
+const featureSteps: Record<string, () => Promise<void>> = {
   'playing moves the date and animates arrivals; the scrubber pauses': () =>
     withPage('?map=feature-demo&t=1000', async (page) => {
       await mapReady(page);
@@ -98,6 +105,7 @@ const steps: Record<string, () => Promise<void>> = {
       await page.getByRole('complementary').getByRole('heading', { name: 'Harbor' }).waitFor();
     }),
 };
+if (hasFeatureDemo) Object.assign(steps, featureSteps);
 
 let failed = false;
 try {

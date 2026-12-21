@@ -12,7 +12,7 @@
 
 ## M2: Features for the hip hop map
 
-- [ ] M2-01: Maps from another folder
+- [x] M2-01: Maps from another folder
 - [ ] M2-02: Per-map themes
 - [ ] M2-03: Connection details and panel sections
 - [ ] M2-04: Places with columns of names (needs M2-01)

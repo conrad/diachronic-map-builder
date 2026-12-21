@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkMap, type DiachronicMap, type Issue, parseMap } from '../src/core/index.ts';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-export const MAPS = join(ROOT, 'maps');
+/** Folder of map folders. Set DIACHRONIC_MAPS to use maps kept outside this repo. */
+export const MAPS = process.env.DIACHRONIC_MAPS ? resolve(process.env.DIACHRONIC_MAPS) : join(ROOT, 'maps');
 
 export function fail(message: string): never {
   console.error(message);
@@ -63,7 +64,7 @@ export function requireMap(name: string | undefined): DiachronicMap {
   if (!name || !mapNames().includes(name))
     fail(`Name a map with --map. Available: ${mapNames().join(', ') || '(none)'}`);
   const { map, issues } = loadMap(name);
-  if (!map) fail(`maps/${name}/map.json is invalid:\n${issues.map(formatIssue).join('\n')}`);
+  if (!map) fail(`${join(MAPS, name, 'map.json')} is invalid:\n${issues.map(formatIssue).join('\n')}`);
   return map;
 }
 
