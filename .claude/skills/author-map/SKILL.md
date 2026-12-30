@@ -70,6 +70,7 @@ with a `place` may omit `at`. Use plain points when each one has its own spot on
   check with `pnpm frames` and `pnpm frames --size 390x844`. Below 640 pixels of map width a place draws as a circle with a
   count, and tapping it opens the list.
 - `groups` on a place adds headings in the column. A point picks one with `group`. Ungrouped points come first.
+  When a column gets too long, give a group an `at`: a new column starts there, with that group and those after it.
 - `marker: "star"` shows an event as a star rather than a dot.
 
 **Arrival cards.** `enter: { "preset": "card" }` shows a card with the name and first image when a point arrives. It

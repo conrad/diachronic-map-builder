@@ -22,6 +22,7 @@
 - [x] M2-08: Chapters and variable pace
 - [x] M2-09: Phone layout (needs M2-04, M2-06)
 - [x] M2-10: Document the new features (needs M2-09)
+- [x] M2-11: Let a group start a new column, for places with many names (needs M2-04)
 
 ## M3: Review follow-ups
 

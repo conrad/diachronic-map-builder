@@ -230,9 +230,11 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
           const from = positions.get(edge.from) as Position;
           const to = positions.get(edge.to) as Position;
           const column = columnOf.get(edge.from);
-          const sameColumn = column !== undefined && column === columnOf.get(edge.to);
+          const samePlace = column !== undefined && column === columnOf.get(edge.to);
           // Both ends share a circle, so the line would have no length.
-          if (sameColumn && compact) return null;
+          if (samePlace && compact) return null;
+          // A place can have several columns, each with its names' inner ends in line.
+          const sameColumn = samePlace && from[0] === to[0];
           const { path, tip, angle } = edgeGeometry(
             from,
             to,
@@ -371,20 +373,23 @@ type Side = Place['column']['side'];
 
 /**
  * Screen position of each row's inner end, where its leader line and edges stop. The first row's is `anchor`, and
- * the rest follow downwards, with extra space above each heading after the first row.
+ * the rest follow downwards, with extra space above each heading after the first row. A heading with its own position
+ * starts a new column there.
  */
 export function rowPositions(
   rows: readonly PlaceRow[],
   anchor: Position,
   _side: Side,
+  toScreen: (position: Position) => Position,
   rowHeight = ROW_HEIGHT,
   headingGap = HEADING_GAP,
 ): Map<string, Position> {
   const result = new Map<string, Position>();
-  let y = anchor[1];
+  let [x, y] = anchor;
   rows.forEach((row, i) => {
-    if (i > 0) y += rowHeight + (row.kind === 'heading' ? headingGap : 0);
-    result.set(row.id, [anchor[0], y]);
+    if (row.kind === 'heading' && row.at) [x, y] = toScreen(row.at);
+    else if (i > 0) y += rowHeight + (row.kind === 'heading' ? headingGap : 0);
+    result.set(row.id, [x, y]);
   });
   return result;
 }
@@ -411,10 +416,13 @@ function layOutPlaces(
     if (place.column.at) anchor = toScreen(place.column.at);
     else if (side === 'below') anchor = [dot[0], dot[1] + DOT_GAP];
     else {
-      const height = [...rowPositions(rows, [0, 0], side).values()].at(-1)?.[1] ?? 0;
+      // Only the names beside the dot are centered on it, not those in columns of their own.
+      const elsewhere = rows.findIndex((row) => row.kind === 'heading' && row.at);
+      const beside = elsewhere < 0 ? rows : rows.slice(0, elsewhere);
+      const height = [...rowPositions(beside, [0, 0], side, toScreen).values()].at(-1)?.[1] ?? 0;
       anchor = [dot[0] + (side === 'right' ? DOT_GAP : -DOT_GAP), dot[1] - height / 2];
     }
-    return { place, dot, side, rows, positions: rowPositions(rows, anchor, side) };
+    return { place, dot, side, rows, positions: rowPositions(rows, anchor, side, toScreen) };
   });
 }
 
