@@ -185,6 +185,9 @@ const place = z.strictObject({
         id: id.describe('Unique within the place.'),
         label: z.string().min(1).describe('Heading shown above the names in this group.'),
         color: color.optional(),
+        at: position
+          .optional()
+          .describe('Starts a new column here, on the same side of the dot. The groups after this one follow in it.'),
       }),
     )
     .default([])

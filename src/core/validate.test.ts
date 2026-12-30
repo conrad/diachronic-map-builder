@@ -132,6 +132,9 @@ describe('checkMap', () => {
   it('finds places off the map', () => {
     expect(check({ places: [{ ...city, at: [2, 0.5] }] })).toEqual(['error places[0].at']);
     expect(check({ places: [{ ...city, column: { at: [0.5, -1] } }] })).toEqual(['error places[0].column.at']);
+    expect(check({ places: [{ ...city, groups: [{ id: 'east', label: 'East', at: [0.5, -1] }] }] })).toEqual([
+      'error places[0].groups[0].at',
+    ]);
   });
 
   it('reports an off-map place once, not again for each point that takes its position', () => {

@@ -56,6 +56,41 @@ describe('placeRows', () => {
     expect(placeRows(map, new Set(['loose'])).size).toBe(0);
   });
 
+  it('starts a new column at the first heading showing in it', () => {
+    const at: [number, number] = [0.8, 0.1];
+    const columns = fixtureMap({
+      edges: [],
+      territories: [],
+      places: [
+        {
+          id: 'p',
+          label: 'P',
+          at: [0.5, 0.5],
+          groups: [
+            { id: 'a', label: 'A' },
+            { id: 'b', label: 'B', at },
+            { id: 'c', label: 'C' },
+          ],
+        },
+      ],
+      points: ['a', 'b', 'c'].map((group) => point(`in-${group}`, '1 CE', { place: 'p', group })),
+    });
+    const starts = (...visible: string[]) =>
+      (placeRows(columns, new Set(visible)).get('p') ?? [])
+        .filter((row) => row.kind === 'heading')
+        .map((row) => [row.id, row.at]);
+    expect(starts('in-a', 'in-b', 'in-c')).toEqual([
+      ['p/a', undefined],
+      ['p/b', at],
+      ['p/c', undefined],
+    ]);
+    // C is in B's column even before B has a name, so it doesn't jump there later.
+    expect(starts('in-a', 'in-c')).toEqual([
+      ['p/a', undefined],
+      ['p/c', at],
+    ]);
+  });
+
   it('never lists milestones', () => {
     const withMilestone = fixtureMap({
       edges: [],

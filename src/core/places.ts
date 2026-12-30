@@ -1,5 +1,5 @@
 import { startOf } from './dates.ts';
-import type { DiachronicMap, MapPoint } from './schema.ts';
+import type { DiachronicMap, MapPoint, Position } from './schema.ts';
 
 /** One line in a place's column: a group heading or a point's name. */
 export interface PlaceRow {
@@ -8,6 +8,8 @@ export interface PlaceRow {
   id: string;
   label: string;
   color: string;
+  /** On a heading: starts a new column at this map position. */
+  at?: Position;
 }
 
 const DEFAULT_COLOR = '#7a1f1f';
@@ -31,11 +33,16 @@ export function placeRows(map: DiachronicMap, visible: ReadonlySet<string>): Map
     if (!here.length) continue;
     const declared = new Set(place.groups.map((group) => group.id));
     const rows = here.filter((point) => !point.group || !declared.has(point.group)).map(row);
+    // Where the next column starts, until a heading takes it. A group with no names showing still starts its column, so
+    // the groups after it don't move when its first name arrives.
+    let at: Position | undefined;
     for (const group of place.groups) {
+      at = group.at ?? at;
       const members = here.filter((point) => point.group === group.id);
       if (!members.length) continue;
       const color = group.color ?? place.color ?? DEFAULT_COLOR;
-      rows.push({ kind: 'heading', id: `${place.id}/${group.id}`, label: group.label, color }, ...members.map(row));
+      rows.push({ kind: 'heading', id: `${place.id}/${group.id}`, label: group.label, color, at }, ...members.map(row));
+      at = undefined;
     }
     result.set(place.id, rows);
   }

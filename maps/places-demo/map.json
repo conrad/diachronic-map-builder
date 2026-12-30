@@ -78,7 +78,8 @@
         {
           "id": "docks",
           "label": "The Docks",
-          "color": "#5cb8ff"
+          "color": "#5cb8ff",
+          "at": [0.45, 0.3]
         }
       ]
     },

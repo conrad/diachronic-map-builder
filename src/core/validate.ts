@@ -78,6 +78,7 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
       if (groups.has(group.id))
         add('error', `${path}.groups[${j}].id`, `"${place.id}" already has a group "${group.id}".`);
       groups.add(group.id);
+      if (group.at) checkPosition(`${path}.groups[${j}].at`, place.id, group.at);
     });
   });
 
