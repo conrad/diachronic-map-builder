@@ -83,6 +83,9 @@ const lifetime = {
 
 const CARD_MS = 3500;
 
+/** The color of a point, edge or place that sets none. */
+export const DEFAULT_COLOR = '#7a1f1f';
+
 const point = z.strictObject({
   id,
   label: z.string().min(1),
@@ -112,7 +115,7 @@ const point = z.strictObject({
     .describe('"star" marks an event: a star instead of a dot, or a star before the name in a place column.'),
   description: z.string().optional().describe('Plain text for the detail panel. A blank line starts a new paragraph.'),
   media: z.array(media).default([]).describe('The first image doubles as the marker thumbnail.'),
-  color: color.default('#7a1f1f'),
+  color: color.default(DEFAULT_COLOR),
   labelSide: z
     .enum(['right', 'left', 'top', 'bottom'])
     .default('right')
@@ -121,7 +124,9 @@ const point = z.strictObject({
     .array(z.string())
     .max(2)
     .optional()
-    .describe('Up to two lines under the name on the arrival card. Used by the `card` enter preset.'),
+    .describe(
+      `Up to two lines under the name on the arrival card. Used by the \`card\` enter preset, which lasts ${CARD_MS} ms unless \`ms\` or \`years\` is set.`,
+    ),
   // `animation` has one default, so the card preset's longer one is filled in before it runs.
   enter: z.preprocess(
     (raw) => {
@@ -150,7 +155,7 @@ const edge = z.strictObject({
     .enum(['always', 'focus'])
     .default('always')
     .describe('"focus" draws the line only while the `to` point is arriving during play.'),
-  color: color.default('#7a1f1f'),
+  color: color.default(DEFAULT_COLOR),
   width: z.number().positive().default(2.5).describe('Screen pixels.'),
   dashed: z.boolean().default(false),
   arrow: z.boolean().default(false),

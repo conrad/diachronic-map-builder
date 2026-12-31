@@ -774,7 +774,7 @@
             ]
           },
           "card": {
-            "description": "Up to two lines under the name on the arrival card. Used by the `card` enter preset.",
+            "description": "Up to two lines under the name on the arrival card. Used by the `card` enter preset, which lasts 3500 ms unless `ms` or `years` is set.",
             "maxItems": 2,
             "type": "array",
             "items": {

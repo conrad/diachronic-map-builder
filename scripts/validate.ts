@@ -11,7 +11,7 @@ if (unknown.length) fail(`No such map: ${unknown.join(', ')}. Available: ${known
 const results = (positionals.length ? positionals : known).map((name) => {
   const { map, issues } = loadMap(name);
   const ok = !issues.some((issue) => issue.severity === 'error');
-  const paced = ok && map && (map.timeline.pace || map.timeline.chapters.length > 0);
+  const paced = ok && map !== null && (map.timeline.pace !== undefined || map.timeline.chapters.length > 0);
   return { map: name, ok, issues, ...(paced ? { playSeconds: playLength(map) } : {}) };
 });
 
@@ -20,7 +20,7 @@ if (values.json) {
 } else {
   for (const { map, ok, issues, playSeconds } of results) {
     const plays = playSeconds === undefined ? '' : `  (plays in ${playSeconds.toFixed(1)} s)`;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} maps/${map}${plays}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${map}${plays}`);
     for (const issue of issues) console.log(formatIssue(issue));
   }
 }

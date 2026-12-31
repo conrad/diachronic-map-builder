@@ -670,7 +670,8 @@ text.area {
   }
 
   /* With a panel open, the chapter strip makes way and the panel becomes a sheet at the bottom of the stage, above
-     the timeline, as tall as its content up to 60vh. The map takes the rest, so the chosen point stays in view. */
+     the timeline, as tall as its content up to 60vh. The map takes the rest, so the chosen point stays in view:
+     15rem is the height always left for it, however short the screen. */
   .player:has(.panel) .chapters {
     display: none;
   }

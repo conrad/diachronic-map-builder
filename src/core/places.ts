@@ -1,5 +1,5 @@
 import { startOf } from './dates.ts';
-import type { DiachronicMap, MapPoint, Position } from './schema.ts';
+import { DEFAULT_COLOR, type DiachronicMap, type MapPoint, type Position } from './schema.ts';
 
 /** One line in a place's column: a group heading or a point's name. */
 export interface PlaceRow {
@@ -11,8 +11,6 @@ export interface PlaceRow {
   /** On a heading: starts a new column at this map position. */
   at?: Position;
 }
-
-const DEFAULT_COLOR = '#7a1f1f';
 
 /**
  * The rows of each place's column, keyed by place id. Ungrouped points come first, then each group in declared

@@ -129,6 +129,31 @@ describe('checkMap', () => {
     ]);
   });
 
+  it('checks a chapter against the timeline even when it is out of order', () => {
+    const later = { id: 'later', title: 'Later', start: '50 BCE', text: 'First.' };
+    const early = { id: 'early', title: 'Early', start: '200 BCE', text: 'Second.' };
+    expect(check({ timeline: { ...base.timeline, chapters: [later, early] } })).toEqual([
+      'error timeline.chapters[1].start',
+      'warning timeline.chapters[1].start',
+    ]);
+  });
+
+  it('warns about card lines that no arrival card shows', () => {
+    const card = ['First release'];
+    const enter = { preset: 'card' as const };
+    const withA = (extra: object) => check({ points: [{ ...pointA, ...extra }, pointB], edges: [] });
+    expect(withA({ card })).toEqual(['warning points[0].card']);
+    expect(withA({ card, enter })).toEqual([]);
+    expect(withA({ card: [] })).toEqual([]);
+  });
+
+  it('warns about a card exit, which would show the arrival card again', () => {
+    const exit = { preset: 'card' as const };
+    const withA = (extra: object) => check({ points: [{ ...pointA, ...extra }, pointB], edges: [] });
+    expect(withA({ exit })).toEqual(['warning points[0].exit.preset']);
+    expect(withA({ exit, card: ['First release'] })).toEqual(['warning points[0].exit.preset']);
+  });
+
   it('finds places off the map', () => {
     expect(check({ places: [{ ...city, at: [2, 0.5] }] })).toEqual(['error places[0].at']);
     expect(check({ places: [{ ...city, column: { at: [0.5, -1] } }] })).toEqual(['error places[0].column.at']);

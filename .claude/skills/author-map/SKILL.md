@@ -33,7 +33,6 @@ bending the wrong way, or a border in the wrong place. Only the picture shows th
   the evidence supports.
 - `start` counts from the beginning of the date and `end` through the end of it, so `"1453"` covers the whole year.
 - Give events an `end` a few years or decades later, or the map fills up. Omit it for places that last.
-- Use `dim: { "from": ..., "reason": ... }` on a point that has gone quiet but should stay on the map. It is drawn dimmer from that date, and the panel says why. Keep `dim.from` between `start` and `end`.
 
 ## Territories
 
@@ -72,6 +71,8 @@ with a `place` may omit `at`. Use plain points when each one has its own spot on
 - `groups` on a place adds headings in the column. A point picks one with `group`. Ungrouped points come first.
   When a column gets too long, give a group an `at`: a new column starts there, with that group and those after it.
 - `marker: "star"` shows an event as a star rather than a dot.
+- Avoid `below` for a place whose names connect to each other, because the lines cross the names.
+- Pick place colors that contrast with the theme's `page` color, which the count on a phone is drawn in.
 
 **Arrival cards.** `enter: { "preset": "card" }` shows a card with the name and first image when a point arrives. It
 lasts 3500 ms unless you set `ms`. `card` is up to two short lines under the name, such as `["Rapper, Queens", "Debut 1994"]`.
@@ -79,17 +80,19 @@ Cards show only while playing, so they never appear in `pnpm frames`.
 
 **Focus edges.** In a dense influence map, give the influence edges `visibility: "focus"`. They are drawn only when
 the `to` point arrives during play, and while either end is selected. A `focus` edge shows whenever both ends are on the
-map and either is selected. Its own `start` and `end` are not consulted for selection, so give influence edges a
-`start` at or after both points' starts. Give edges a `label`, `description` and `source` so the panel can explain
-them; `source` is a link only when it starts with `https://`. Set `panel.incoming` and `panel.outgoing` to split
-Connections into two headed lists.
+map and either is selected. Its own `start` and `end` are not consulted for selection, so give an influence edge the
+later point's `start`. A later start cuts off some or all of the line drawn as the `to` point arrives. If `from`
+appears after `to`, there is no arrival line, and the edge shows only on selection. Give edges a `label`,
+`description` and `source` so the panel can explain them; `source` is a link only when it starts with `https://`. Set
+`panel.incoming` and `panel.outgoing` to split Connections into two headed lists.
 
 **Milestones.** `parent` on a point makes it a milestone of another point, such as an album of an artist. It is listed
 in the parent's panel and drawn only while the parent is selected. A milestone can't have a milestone, and doesn't
 count as an arrival for pace.
 
-**Dimming.** See Dates for `dim`. Write a reason that can be checked, such as no releases or chart entries since that
-date, because the panel shows it as fact.
+**Dimming.** Use `dim: { "from": ..., "reason": ... }` on a point that has gone quiet but should stay on the map. It
+is drawn dimmer from that date, and the panel says why. Keep `dim.from` between `start` and `end`. Write a reason that
+can be checked, such as no releases or chart entries since that date, because the panel shows it as fact.
 
 **Chapters and pace.**
 - `timeline.chapters` splits a long story into sections, each with a `title`, a `start` and a sentence or two of
@@ -109,7 +112,8 @@ license allows it, such as OFL fonts, and keep the license file next to them. Om
 
 **Narrow backgrounds.** Some equirectangular images are drawn with the horizontal scale shrunk by cos(latitude), such
 as a map made at 38 degrees. Set `background.standardParallel` to that latitude, and size the image to
-`(east - west) * cos(parallel) * pixels per degree` wide. Without it, positions land too far apart.
+`(east - west) * cos(parallel) * pixels per degree` wide. Without it, `pnpm validate` warns that the bounds and the
+image have different proportions.
 
 ## Media and facts
 
