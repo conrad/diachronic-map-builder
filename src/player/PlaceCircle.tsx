@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
-import type { Place, Position } from '../core/index.ts';
+import { DEFAULT_COLOR, type Place, type Position } from '../core/index.ts';
 
 /** Below this map width, places show as circles with counts instead of columns of names. */
 export const COMPACT_WIDTH = 640;
@@ -15,14 +15,16 @@ interface Props {
   /** Grows while one of the place's names is arriving, as the name itself would. */
   scale: number;
   selected: boolean;
+  /** Whether to draw the selection ring: the place is selected, or a name listed in it is. */
+  ringed: boolean;
   faded: boolean;
   onSelect: () => void;
 }
 
 /** A place on a narrow map: a circle with the number of names in it, which opens their list when tapped. */
-export function PlaceCircle({ place, at, count, opacity, scale, selected, faded, onSelect }: Props) {
+export function PlaceCircle({ place, at, count, opacity, scale, selected, ringed, faded, onSelect }: Props) {
   const radius = circleRadius(count);
-  const color = place.color ?? '#7a1f1f';
+  const color = place.color ?? DEFAULT_COLOR;
   return (
     // biome-ignore lint/a11y/useSemanticElements: SVG has no button element.
     <g
@@ -44,7 +46,7 @@ export function PlaceCircle({ place, at, count, opacity, scale, selected, faded,
         onSelect();
       }}
     >
-      {selected && <circle r={radius + 4} className="selection" stroke={color} />}
+      {ringed && <circle r={radius + 4} className="selection" stroke={color} />}
       <circle r={radius} fill={color} className="dot" />
       <text className="count" textAnchor="middle" dominantBaseline="central">
         {count}

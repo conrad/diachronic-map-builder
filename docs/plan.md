@@ -26,4 +26,4 @@
 
 ## M3: Review follow-ups
 
-- [ ] M3-01: Fix the minor review findings in [followups](followups.md)
+- [x] M3-01: Fix the minor review findings in [followups](followups.md)

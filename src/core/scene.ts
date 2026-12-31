@@ -143,7 +143,8 @@ export function sceneAt(map: DiachronicMap, time: number, playbackSpeed = 0): Sc
     points: map.points.flatMap((point) => {
       const life = presence(map, point, time, playbackSpeed);
       if (!life) return [];
-      const dimmed = point.dim !== undefined && time >= startOf(point.dim.from);
+      // Milestones never dim: they mark a moment, not something that can go quiet.
+      const dimmed = point.parent === undefined && point.dim !== undefined && time >= startOf(point.dim.from);
       return { point, visual: pointPresets[life.preset](life.amount), dimmed };
     }),
   };

@@ -141,6 +141,24 @@ describe('dimming', () => {
     expect(dimmedAt(year(-30))).toEqual([true, false]);
     expect(dimmedAt(year(-10))).toEqual([true, false]);
   });
+
+  it('is ignored on milestones', () => {
+    const milestone = fixtureMap({
+      points: [
+        { id: 'a', label: 'A', at: [0.25, 0.5], start: '50 BCE' },
+        {
+          id: 'm',
+          label: 'M',
+          at: [0.75, 0.5],
+          start: '50 BCE',
+          parent: 'a',
+          dim: { from: '30 BCE', reason: 'Quiet' },
+        },
+      ],
+      edges: [],
+    });
+    expect(sceneAt(milestone, year(-10)).points.map(({ dimmed }) => dimmed)).toEqual([false, false]);
+  });
 });
 
 describe('real-time animations with pace', () => {

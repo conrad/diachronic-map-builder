@@ -64,7 +64,8 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
         `"${chapter.id}" starts no later than "${previous.id}" before it.`,
         'List chapters in date order, each starting after the one before.',
       );
-    } else if (start < timelineStart || start >= timelineEnd) {
+    }
+    if (start < timelineStart || start >= timelineEnd) {
       add('warning', `${path}.start`, `"${chapter.id}" starts outside the timeline, so playback never reaches it.`);
     }
   });
@@ -100,6 +101,21 @@ export function checkMap(map: DiachronicMap, files: MapFiles): Issue[] {
       } else if (point.end && startOf(point.dim.from) > endOf(point.end)) {
         add('error', `${path}.dim.from`, `"${point.id}" is dimmed after it ends, so the dimming never shows.`);
       }
+    }
+    if (point.exit.preset === 'card') {
+      add(
+        'warning',
+        `${path}.exit.preset`,
+        `"${point.id}" leaves with the "card" preset, so its arrival card would show again.`,
+        'Use "fade".',
+      );
+    } else if (point.card?.length && point.enter.preset !== 'card') {
+      add(
+        'warning',
+        `${path}.card`,
+        `"${point.id}" has card lines, but no arrival card shows them.`,
+        'Set `enter: { "preset": "card" }`.',
+      );
     }
     if (point.parent !== undefined) {
       const parent = map.points.find((p) => p.id === point.parent);
