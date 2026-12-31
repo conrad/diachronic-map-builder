@@ -361,6 +361,13 @@ const mapObject = z.strictObject({
     })
     .optional()
     .describe('Section headings for the detail panel. Omit for a single Connections list.'),
+  clearAfter: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      'Years without news after which a point leaves the map, counted from its start or its latest milestone so far. A later milestone brings it back, and so does selecting a point it is connected to. Adds a "See all" button that shows every point at once. Omit to keep points until they end.',
+    ),
   places: z
     .array(place)
     .default([])

@@ -152,9 +152,28 @@ const placesSteps: Record<string, () => Promise<void>> = {
       assert.equal(await page.locator('.milestone').count(), 0, 'milestones hidden after Escape');
     }),
 
+  'old names leave the map, and "See all" brings everyone back': () =>
+    // Ada Reyes arrived in 1972, more than the map's 24 years before this.
+    withPage('?map=places-demo&t=1999', async (page) => {
+      await mapReady(page);
+      const ada = page.locator('.name[data-id=ada-reyes]');
+      const all = page.getByRole('button', { name: 'See all' });
+      assert.equal(await ada.count(), 0, 'an old name is off the map');
+      await all.click();
+      await ada.waitFor();
+      assert.equal(await page.locator('.date').innerText(), 'All years');
+      await page.getByRole('slider', { name: 'Date' }).press('ArrowRight');
+      await ada.waitFor({ state: 'detached' });
+      assert.equal(await all.getAttribute('aria-pressed'), 'false', 'moving the date turns it off');
+      await all.click();
+      await ada.waitFor();
+      await page.getByRole('button', { name: 'Play' }).click();
+      await ada.waitFor({ state: 'detached' });
+    }),
+
   'compact places open a list on a phone': async () => {
     const { page, problems } = await openPage(browser, { width: 390, height: 844 });
-    await page.goto(`${address}?map=places-demo&t=1999`);
+    await page.goto(`${address}?map=places-demo&t=1995`);
     await mapReady(page);
     const panel = page.getByRole('complementary');
     await page.locator('.place-circle[data-id=city]').click();

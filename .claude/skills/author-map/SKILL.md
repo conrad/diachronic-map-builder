@@ -94,6 +94,12 @@ count as an arrival for pace.
 is drawn dimmer from that date, and the panel says why. Keep `dim.from` between `start` and `end`. Write a reason that
 can be checked, such as no releases or chart entries since that date, because the panel shows it as fact.
 
+**Clearing old names.** When a map gets crowded, set `clearAfter` to a number of years. A point then leaves the map
+that long after its start or its latest milestone so far, and comes back for a later milestone, or while a point it is
+connected to is selected. Viewers get a "See all" button that shows every point from every year. Try a few values and
+draw the busiest year with `pnpm frames`; add `--all` to check that everything fits at once. Events have no milestones,
+so they leave after `clearAfter` years too.
+
 **Chapters and pace.**
 - `timeline.chapters` splits a long story into sections, each with a `title`, a `start` and a sentence or two of
   `text`. List them in date order. Playback pauses at each chapter start (except one at the timeline's start) so

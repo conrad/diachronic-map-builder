@@ -10,6 +10,7 @@ Settled in December 2026. Single user, no accounts, no backend.
 | Borders are imported and copied into the map                     | Agents can't draw borders from memory, and a copy can't change when the dataset does.                      |
 | Animations use real time or timeline time                        | Arrivals should look the same at any speed; a 30-year conquest should take 30 years.                       |
 | SVG                                                              | Sharp, easy to click and inspect, and fast enough for hundreds of items.                                   |
+| Old points clear by a rule, not by dates written on each         | News is already in the data as milestones, so one number keeps a crowded map readable as it grows.         |
 | Pace is derived from arrival density, with pauses at chapters    | Authors set a rate, not a speed per period, so adding points keeps it right. Pauses give time to read.     |
 
 ## How real-time animations stay deterministic

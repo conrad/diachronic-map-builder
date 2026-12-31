@@ -33,7 +33,7 @@ keeps old files between builds; `pnpm build --emptyOutDir` deletes everything in
   - `validate.ts` has the checks a schema can't express.
 - `src/player/`: draws the scene and handles input.
 - `scripts/`: command-line tools, run directly by Node.
-- `maps/<name>/`: `map.json`, `geometry/*.geojson`, `assets/`. `feature-demo` uses the core features, and `places-demo` shows places, arrival cards, focus edges, milestones, dimming, chapters and a theme.
+- `maps/<name>/`: `map.json`, `geometry/*.geojson`, `assets/`. `feature-demo` uses the core features, and `places-demo` shows places, arrival cards, focus edges, milestones, dimming, clearing old names, chapters and a theme.
 
 ## Rules that are easy to break
 
