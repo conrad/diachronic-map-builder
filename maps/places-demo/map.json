@@ -54,6 +54,7 @@
       }
     ]
   },
+  "clearAfter": 24,
   "panel": {
     "incoming": "Shaped by",
     "outgoing": "Shaped",

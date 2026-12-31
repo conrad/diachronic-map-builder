@@ -1,6 +1,16 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { chapterAt, endOf, focusOf, formatTime, placeRows, sceneAt, startOf } from '../core/index.ts';
+import {
+  chapterAt,
+  drawnScene,
+  endOf,
+  focusOf,
+  formatTime,
+  placeRows,
+  sceneAt,
+  sceneOfAll,
+  startOf,
+} from '../core/index.ts';
 import { ChapterStrip } from './ChapterStrip.tsx';
 import { DetailPanel } from './DetailPanel.tsx';
 import { Inspector } from './Inspector.tsx';
@@ -48,29 +58,41 @@ export function Player(loaded: LoadedMap) {
   const { time, playing, seek, setPlaying } = usePlayback(map, start, end);
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(location.search).get('select'));
   const [inspecting, setInspecting] = useState(false);
+  // Everything at once, whatever the date. Playing or moving the date goes back to the timeline.
+  const [seeingAll, setSeeingAll] = useState(
+    () => map.clearAfter !== undefined && new URLSearchParams(location.search).has('all'),
+  );
 
   // With a pace, sceneAt measures real-time animations in playing seconds, so they look the same however fast this
   // stretch plays. Time stands still during a chapter pause, so anything arriving at the chapter start animates once
   // the pause ends.
-  const scene = useMemo(() => sceneAt(map, time, playing ? map.timeline.yearsPerSecond : 0), [map, time, playing]);
+  const scene = useMemo(
+    () => (seeingAll ? sceneOfAll(map) : sceneAt(map, time, playing ? map.timeline.yearsPerSecond : 0)),
+    [map, time, playing, seeingAll],
+  );
   // A point that has left the map takes its panel with it.
   const selected = scene.points.find(({ point }) => point.id === selectedId)?.point;
+  const focus = useMemo(() => focusOf(map, scene, selected?.id ?? null), [map, scene, selected]);
+  const shown = useMemo(() => drawnScene(scene, focus?.related), [scene, focus]);
   // A place opens the list of its names, and closes like a point once none of them is on the map.
   const placeList = useMemo(() => {
     const place = map.places.find((p) => p.id === selectedId);
-    const rows = place && placeRows(map, new Set(scene.points.map(({ point }) => point.id))).get(place.id);
+    const rows = place && placeRows(map, new Set(shown.points.map(({ point }) => point.id))).get(place.id);
     return place && rows ? { place, rows } : null;
-  }, [map, scene, selectedId]);
-  const focus = useMemo(() => focusOf(map, scene, selected?.id ?? null), [map, scene, selected]);
-  // Milestones stay hidden until the point they belong to is selected.
-  const shown = useMemo(() => {
-    const milestones = new Set(focus?.milestones.map((point) => point.id));
-    return { ...scene, points: scene.points.filter(({ point }) => !point.parent || milestones.has(point.id)) };
-  }, [scene, focus]);
+  }, [map, shown, selectedId]);
 
   const select = (id: string | null) => {
     setSelectedId(id);
     if (id) setPlaying(false);
+  };
+
+  const play = (next: boolean) => {
+    if (next) setSeeingAll(false);
+    setPlaying(next);
+  };
+  const seekTo = (to: number) => {
+    setSeeingAll(false);
+    seek(to);
   };
 
   useEffect(() => {
@@ -81,6 +103,7 @@ export function Player(loaded: LoadedMap) {
       if (target?.closest('button, a, input, audio, video, [role=button]')) return;
       if (event.key === ' ') {
         event.preventDefault();
+        if (!playing) setSeeingAll(false);
         setPlaying(!playing);
       }
     };
@@ -135,20 +158,25 @@ export function Player(loaded: LoadedMap) {
         {map.background.credit && <small className="map-credit">{map.background.credit}</small>}
       </div>
       {map.timeline.chapters.length > 0 && (
-        <ChapterStrip chapters={map.timeline.chapters} current={chapterAt(map, time)} onSeek={seek} />
+        <ChapterStrip chapters={map.timeline.chapters} current={chapterAt(map, time)} onSeek={seekTo} />
       )}
       <Timeline
         start={start}
         end={end}
         time={time}
-        label={formatTime(time, end - start)}
+        label={seeingAll ? 'All years' : formatTime(time, end - start)}
         playing={playing}
         marks={map.points.flatMap((point) =>
           point.parent ? [] : { id: point.id, time: startOf(point.start), color: point.color },
         )}
         chapters={map.timeline.chapters.map((chapter) => ({ id: chapter.id, time: startOf(chapter.start) }))}
-        onSeek={seek}
-        onPlayingChange={setPlaying}
+        onSeek={seekTo}
+        onPlayingChange={play}
+        seeingAll={map.clearAfter === undefined ? undefined : seeingAll}
+        onSeeingAllChange={(next) => {
+          setPlaying(false);
+          setSeeingAll(next);
+        }}
       />
     </div>
   );

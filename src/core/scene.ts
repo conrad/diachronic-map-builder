@@ -7,7 +7,8 @@ import type { DiachronicMap, MapEdge, MapPoint, Territory } from './schema.ts';
 export interface Scene {
   territories: { territory: Territory; opacity: number; layers: TerritoryLayer[] }[];
   edges: { edge: MapEdge; visual: EdgeVisual }[];
-  points: { point: MapPoint; visual: PointVisual; dimmed: boolean }[];
+  /** `cleared` points have left the map under `clearAfter`. They stay in the scene so that a selection can bring them back. */
+  points: { point: MapPoint; visual: PointVisual; dimmed: boolean; cleared: boolean }[];
 }
 
 export interface TerritoryLayer {
@@ -122,6 +123,17 @@ function arrivalLine(map: DiachronicMap, edge: MapEdge, time: number, playbackSp
   return { drawn: Math.min(1, p / 0.4), opacity: p < 0.8 ? 1 : (1 - p) / 0.2 };
 }
 
+/** When each point with news by `time` last had some: its own start, or its latest milestone so far. */
+function latestNews(map: DiachronicMap, time: number): Map<string, number> {
+  const latest = new Map<string, number>();
+  for (const point of map.points) {
+    const id = point.parent ?? point.id;
+    const start = startOf(point.start);
+    if (start <= time) latest.set(id, Math.max(start, latest.get(id) ?? start));
+  }
+  return latest;
+}
+
 /**
  * The scene at an axis position (see dates.ts). Pure: the same arguments always give the same scene.
  *
@@ -131,6 +143,8 @@ function arrivalLine(map: DiachronicMap, edge: MapEdge, time: number, playbackSp
  * changes while they run.
  */
 export function sceneAt(map: DiachronicMap, time: number, playbackSpeed = 0): Scene {
+  const { clearAfter } = map;
+  const news = clearAfter === undefined ? null : latestNews(map, time);
   return {
     territories: map.territories.flatMap((territory) => territoryAt(map, territory, time, playbackSpeed) ?? []),
     edges: map.edges.flatMap((edge) => {
@@ -145,7 +159,42 @@ export function sceneAt(map: DiachronicMap, time: number, playbackSpeed = 0): Sc
       if (!life) return [];
       // Milestones never dim: they mark a moment, not something that can go quiet.
       const dimmed = point.parent === undefined && point.dim !== undefined && time >= startOf(point.dim.from);
-      return { point, visual: pointPresets[life.preset](life.amount), dimmed };
+      const visual = pointPresets[life.preset](life.amount);
+      // Milestones follow the point they belong to, so they are never cleared themselves.
+      const latest = point.parent === undefined ? news?.get(point.id) : undefined;
+      if (clearAfter === undefined || latest === undefined || time < latest + clearAfter)
+        return { point, visual, dimmed, cleared: false };
+      const { exit } = point;
+      const left = exit.preset === 'none' ? 1 : progressOf(map, exit, latest + clearAfter, time, playbackSpeed);
+      if (left === 1) return { point, visual, dimmed, cleared: true };
+      return { point, visual: pointPresets[exit.preset](1 - easings[exit.easing](left)), dimmed, cleared: false };
     }),
+  };
+}
+
+/**
+ * Everything on a map with `clearAfter` at once, whatever its date: the settled last moment, with nothing cleared.
+ * A point that ends before the timeline does is not in it.
+ */
+export function sceneOfAll(map: DiachronicMap): Scene {
+  // The very end belongs to the following year, so stop just short of it.
+  return sceneAt({ ...map, clearAfter: undefined }, endOf(map.timeline.end) - 1e-6);
+}
+
+/**
+ * What to draw of a scene, given the ids a selection brings forward. Milestones show only while their point is
+ * selected. Cleared points show only while they are part of the selection, and so do the edges that touch them.
+ */
+export function drawnScene(scene: Scene, related: ReadonlySet<string> = new Set()): Scene {
+  const hidden = new Set(
+    scene.points.filter(({ point, cleared }) => cleared && !related.has(point.id)).map(({ point }) => point.id),
+  );
+  return {
+    ...scene,
+    points: scene.points.filter(({ point }) => !hidden.has(point.id) && (!point.parent || related.has(point.id))),
+    // An arriving point's line may come from one that has been cleared, and then starts at its place.
+    edges: scene.edges.filter(
+      ({ edge }) => edge.visibility === 'focus' || !(hidden.has(edge.from) || hidden.has(edge.to)),
+    ),
   };
 }

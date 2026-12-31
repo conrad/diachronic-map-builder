@@ -6,6 +6,7 @@
  *   pnpm frames --map rome --at "52 BCE" --select alesia     with that point's or place's panel open
  *   pnpm frames --map rome --at "52 BCE" --around 4.5,47.5 --zoom 4
  *   pnpm frames --map rome --at "52 BCE" --size 390x844     at a phone's size (default 1400x900)
+ *   pnpm frames --map places-demo --at 1999 --all        with "See all" on, for maps with clearAfter
  *
  * A date renders as of the middle of the period it names.
  */
@@ -23,6 +24,7 @@ const { values } = parseArgs({
     at: { type: 'string', multiple: true, default: [] },
     count: { type: 'string' },
     select: { type: 'string' },
+    all: { type: 'boolean', default: false },
     around: { type: 'string' },
     zoom: { type: 'string', default: '3' },
     size: { type: 'string', default: '1400x900' },
@@ -45,6 +47,7 @@ for (let i = 0; i < count; i++) times.push(start + ((end - start) * (i + 0.5)) /
 
 if (values.select && ![...map.points, ...map.places].some((item) => item.id === values.select))
   fail(`No point or place has the id "${values.select}".`);
+if (values.all && map.clearAfter === undefined) fail('--all needs a map with clearAfter.');
 const around = values.around?.split(',').map(Number);
 if (around && (around.length !== 2 || around.some(Number.isNaN))) fail('--around takes a position, like 12.5,41.9');
 const [width, height] = (/^(\d+)x(\d+)$/.exec(values.size) ?? fail('--size takes a width and height, like 390x844'))
@@ -66,6 +69,7 @@ try {
     const { page, problems } = await openPage(browser, { width, height });
     const query = new URLSearchParams({ map: values.map as string, t: String(time) });
     if (values.select) query.set('select', values.select);
+    if (values.all) query.set('all', '');
     await page.goto(`${address}?${query}`);
     await mapReady(page);
     if (around) {
@@ -88,7 +92,12 @@ try {
     const label = formatTime(time, end - start)
       .toLowerCase()
       .replaceAll(' ', '-');
-    const detail = [values.size !== '1400x900' && values.size, values.select, around && `zoom${zoom}`]
+    const detail = [
+      values.size !== '1400x900' && values.size,
+      values.all && 'all',
+      values.select,
+      around && `zoom${zoom}`,
+    ]
       .filter(Boolean)
       .map((part) => `-${part}`)
       .join('');
