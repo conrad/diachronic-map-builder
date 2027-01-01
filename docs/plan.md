@@ -28,3 +28,11 @@
 ## M3: Review follow-ups
 
 - [x] M3-01: Fix the minor review findings in [followups](followups.md)
+
+## M4: Phone fixes
+
+- [ ] M4-01: Make the phone's panel, list and buttons easy to touch ([details](tasks/M4-01.md))
+- [ ] M4-02: Draw the map taller on a phone ([details](tasks/M4-02.md))
+- [ ] M4-03: Open the city that was tapped when circles are close together (needs M4-02) ([details](tasks/M4-03.md))
+- [ ] M4-04: Add pinch zoom, and keep the chosen city clear of the sheet (needs M4-02) ([details](tasks/M4-04.md))
+- [ ] M4-05: Support a phone held sideways (needs M4-03, M4-04) (blocked: left for later, upright phones come first)
