@@ -401,8 +401,34 @@ const placesSteps: Record<string, () => Promise<void>> = {
 };
 if (hasPlacesDemo) Object.assign(steps, placesSteps);
 
-// This step uses roman-expansion, the demo map with linked captions.
+// These steps use roman-expansion, the demo map with linked captions and a tall panel.
 const romanSteps: Record<string, () => Promise<void>> = {
+  // The panel shrinks the map to its smallest here, which brings circles and the image's edge closest to the zoom row.
+  'the zoom buttons stay clear when a tall panel shrinks the map': async () => {
+    for (const size of PHONES)
+      await withPage(
+        '?map=roman-expansion&t=-50&select=alesia',
+        async (page) => {
+          await mapReady(page);
+          const where = `at ${size.width}x${size.height}`;
+          const zoom = await boxes(page.locator('.zoom button'));
+          const [ring] = await boxes(page.locator('.marker .selection'));
+          assert.ok(ring, `the selected circle shows ${where}`);
+          for (const button of zoom) assert.ok(!overlaps(button, ring), `zoom covers the selected circle ${where}`);
+          const [map] = await boxes(page.locator('.map'));
+          assert.ok(map, 'the map is there');
+          // Where a map 2.9 times as wide as it is tall would start, as in the step on places-demo.
+          const band = (map.height - size.width / 2.9) / 2;
+          const depth = Math.max(...zoom.map((button) => button.y + button.height)) - map.y;
+          assert.ok(depth <= band, `zoom reaches ${depth} down, into a wide map starting at ${band} ${where}`);
+          const title = await boxes(page.locator('.title :is(h1, p)'));
+          for (const button of zoom)
+            for (const text of title) assert.ok(!overlaps(button, text), `zoom covers the title ${where}`);
+        },
+        size,
+      );
+  },
+
   'a caption link is big enough for a finger': () =>
     withPage(
       '?map=roman-expansion&t=-50&select=alesia',

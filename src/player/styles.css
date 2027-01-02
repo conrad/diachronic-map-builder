@@ -701,10 +701,11 @@ text.area {
     height: 44px;
   }
 
-  /* A row in the corner, which reaches less far down the map than a stack. */
+  /* A row in the corner, which reaches less far down the map than a stack. It starts in the title bar's empty bottom
+     padding, so that it stays above the circles even when a tall panel shrinks the map. */
   .zoom {
     left: 4px;
-    top: 4px;
+    top: -0.6rem;
     grid-auto-flow: column;
   }
 
