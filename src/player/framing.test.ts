@@ -105,6 +105,23 @@ describe('the start view with places', () => {
     expect(start.k).toBeCloseTo(phone.width / 2 / (0.4 * island.width));
   });
 
+  it('holds the whole background too, when its places push the start further out than the fit', () => {
+    const extents = [place(island, 0, 0.5, 90), place(island, 0.9, 0.5, 22)];
+    const { start } = frameMap(island, phone, extents);
+    expect(start.k).toBeLessThan(wholeFit(island, phone));
+    expect(start.x).toBeGreaterThanOrEqual(0);
+    expect(start.x + island.width * start.k).toBeLessThanOrEqual(phone.width + 0.01);
+    expectAllOnScreen(start, phone, extents);
+  });
+
+  // Every pair of places limits the zoom, which is too many limits to pass to one function call.
+  it('frames a map with a thousand places', () => {
+    const extents = Array.from({ length: 1000 }, (_, i) =>
+      place(island, 0.2 + i / 2000, 0.2 + ((i * 7) % 1000) / 2000),
+    );
+    expectAllOnScreen(frameMap(island, phone, extents).start, phone, extents);
+  }, 2000);
+
   it('keeps every place on screen when the map area changes size', () => {
     for (const stage of [phone, { width: 390, height: 240 }, { width: 360, height: 225 }]) {
       for (const [background, extents] of [
@@ -153,6 +170,28 @@ describe('panning and zooming with places', () => {
     const furthest = zoomView(framing, framing.start, centre(phone), 0.001);
     expect(furthest?.k).toBeCloseTo(wholeFit(island, phone));
     expect(resolveView(framing, furthest).k).toBeCloseTo(wholeFit(island, phone));
+  });
+
+  it('shows all of the background fully zoomed out, even with a place at its edge', () => {
+    const framing = frameMap(wide, phone, [place(wide, 0.03, 0.5, 43), place(wide, 0.4, 0.6, 43)]);
+    const furthest = resolveView(framing, zoomView(framing, framing.start, centre(phone), 0.001));
+    expect(furthest.k).toBeCloseTo(wholeFit(wide, phone));
+    expect(furthest.x).toBeCloseTo(0);
+    expect(furthest.y).toBeCloseTo((phone.height - wide.height * furthest.k) / 2);
+  });
+
+  it('stays fully zoomed out when the map area shrinks or grows', () => {
+    const square: Size = { width: 1000, height: 1000 };
+    const extents = [place(square, 0.5, 0.85)];
+    const sheet: Size = { width: 390, height: 240 };
+    for (const [before, after] of [
+      [phone, sheet],
+      [sheet, phone],
+    ] as const) {
+      const framing = frameMap(square, before, extents);
+      const furthest = zoomView(framing, framing.start, centre(before), 0.001);
+      expect(resolveView(frameMap(square, after, extents), furthest).k).toBeCloseTo(wholeFit(square, after));
+    }
   });
 
   it('drags from a start closer than the whole fit', () => {

@@ -12,6 +12,8 @@ export interface View {
   x: number;
   y: number;
   k: number;
+  /** Zoomed all the way out, and so staying there when the map area changes size. */
+  furthest?: boolean;
 }
 
 /** Where a place is, in background pixels, and how far its circle and label reach from there, in screen pixels. */
@@ -55,11 +57,21 @@ const reach = (spans: readonly Span[], k: number): [number, number] => [
   Math.max(...spans.map(({ at, after }) => at * k + after)),
 ];
 
-/** The closest zoom at which every place fits the frame. Places level on this axis set no limit. */
-const closest = (spans: readonly Span[], frame: number) =>
-  Math.min(
-    ...spans.flatMap((a) => spans.flatMap((b) => (b.at > a.at ? [(frame - a.before - b.after) / (b.at - a.at)] : []))),
-  );
+/** The closest zoom at which every span fits the frame. Spans level on this axis set no limit. */
+function closest(spans: readonly Span[], frame: number): number {
+  // A loop, because there is a limit for every pair of places: too many to pass to one `Math.min`.
+  let k = Number.POSITIVE_INFINITY;
+  for (const a of spans) {
+    for (const b of spans) if (b.at > a.at) k = Math.min(k, (frame - a.before - b.after) / (b.at - a.at));
+  }
+  return k;
+}
+
+/** The background's two ends along one axis, as spans with no room around them. */
+const ends = (length: number): Span[] => [
+  { at: 0, before: 0, after: 0 },
+  { at: length, before: 0, after: 0 },
+];
 
 /**
  * The map starts as close as it can with every extent in view. With none, it starts with the whole background fitted,
@@ -80,35 +92,50 @@ export function frameMap(background: Size, stage: Size, extents: readonly Extent
     after: Math.min(bottom, stage.height * MAX_ROOM),
   }));
 
+  let startK = whole;
+  if (framed.length) {
+    startK = Math.min(whole * MAX_START, closest(across, stage.width), closest(down, stage.height));
+    // Further out than the fit, the start is also as far out as it goes, so it holds the whole background too.
+    if (startK < whole) {
+      startK = Math.min(
+        closest([...across, ...ends(background.width)], stage.width),
+        closest([...down, ...ends(background.height)], stage.height),
+      );
+    }
+  }
+
   // What can be panned over is the background and any room a place near its edge needs beyond it.
   const axis = (offset: number, spans: readonly Span[], length: number, frame: number, k: number) => {
     const [low, high] = reach(spans, k);
     const [from, to] = [Math.min(0, low), Math.max(length * k, high)];
     return to - from <= frame ? (frame - from - to) / 2 : Math.min(0 - from, Math.max(frame - to, offset));
   };
-  const constrain = ({ x, y, k }: View): View => ({
-    k,
-    x: axis(x, across, background.width, stage.width, k),
-    y: axis(y, down, background.height, stage.height, k),
-  });
+  const constrain = ({ x, y, k }: View): View => {
+    // Zoomed out from the start to the fit, the background shows whole, even if a place near its edge reaches past it.
+    const fitted = startK > whole && k <= whole;
+    return {
+      k,
+      x: axis(x, fitted ? [] : across, background.width, stage.width, k),
+      y: axis(y, fitted ? [] : down, background.height, stage.height, k),
+    };
+  };
 
-  let start = { x: 0, y: 0, k: whole };
+  let start = { x: 0, y: 0, k: startK };
   if (framed.length) {
-    const k = Math.min(whole * MAX_START, closest(across, stage.width), closest(down, stage.height));
     const centred = (spans: readonly Span[], frame: number) => {
-      const [low, high] = reach(spans, k);
+      const [low, high] = reach(spans, startK);
       return (frame - low - high) / 2;
     };
-    start = { x: centred(across, stage.width), y: centred(down, stage.height), k };
+    start = { x: centred(across, stage.width), y: centred(down, stage.height), k: startK };
   }
-  return { start: constrain(start), min: Math.min(whole, start.k), max: whole * MAX_ZOOM, constrain };
+  return { start: constrain(start), min: Math.min(whole, startK), max: whole * MAX_ZOOM, constrain };
 }
 
 /** The view to draw: the start for null, or the stored view within the limits. */
 export function resolveView(framing: Framing, view: View | null): View {
   const { start, min } = framing;
   if (!view) return start;
-  if (view.k > min) return framing.constrain(view);
+  if (view.k > min && !view.furthest) return framing.constrain(view);
   return start.k <= min ? start : framing.constrain({ ...view, k: min });
 }
 
@@ -124,7 +151,8 @@ export function zoomView(framing: Framing, current: View, [px, py]: Position, fa
     Math.abs(next.k - start.k) <= start.k * 1e-9 &&
     Math.abs(next.x - start.x) <= 0.01 &&
     Math.abs(next.y - start.y) <= 0.01;
-  return isStart ? null : next;
+  if (isStart) return null;
+  return k <= min ? { ...next, furthest: true } : next;
 }
 
 /** The view to store after a drag. Null when the map is as far out as it goes, so there is nothing to store. */

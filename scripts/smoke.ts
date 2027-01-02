@@ -293,6 +293,7 @@ const placesSteps: Record<string, () => Promise<void>> = {
 
       for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zoom out' }).click();
       near((await imageBox(page)).width, map.width, 'the whole background shows');
+      near((await imageBox(page)).x, map.x, 'none of it is cut off');
       await page.getByRole('button', { name: 'Zoom in' }).click();
       near((await imageBox(page)).width, map.width * 1.5, 'zooming in again');
     }),
