@@ -29,6 +29,11 @@ export function PlacePanel({ place, rows, onSelect }: Props) {
               {names.map((row) => (
                 <li key={row.id}>
                   <button type="button" onClick={() => onSelect(row.id)}>
+                    {row.marker === 'star' && (
+                      <i className="star" role="img" aria-label="Event" style={{ color: row.color }}>
+                        ★
+                      </i>
+                    )}
                     <i style={{ background: row.color }} aria-hidden="true" />
                     {row.label}
                   </button>
