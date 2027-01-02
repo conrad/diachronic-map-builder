@@ -22,10 +22,11 @@ import {
   toPixels,
 } from '../core/index.ts';
 import { Card } from './Card.tsx';
-import { clearWidths } from './cardText.ts';
+import { clearWidths, measure } from './cardText.ts';
 import { DIM, emphasis, FADE } from './emphasis.ts';
+import { frameMap, panView, placeExtents, resolveView, type View, zoomView } from './framing.ts';
 import type { LoadedMap } from './loadMap.ts';
-import { COMPACT_WIDTH, circleRadius, PlaceCircle } from './PlaceCircle.tsx';
+import { COMPACT_WIDTH, circleRadius, PLACE_LABEL, PlaceCircle } from './PlaceCircle.tsx';
 import {
   arrivalScale,
   type Column,
@@ -39,14 +40,8 @@ import {
   textPlacement,
 } from './placeLayout.ts';
 
-/** Screen position of the background's top-left corner, and screen pixels per background pixel. */
-interface View {
-  x: number;
-  y: number;
-  k: number;
-}
-
-const MAX_ZOOM = 12;
+/** The phone rule of styles.css; keep the two in step. */
+const PHONE = '(max-width: 640px)';
 
 interface Props extends LoadedMap {
   scene: Scene;
@@ -61,30 +56,15 @@ interface Props extends LoadedMap {
 export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, inspector }: Props) {
   const { background } = map;
   const svg = useRef<SVGSVGElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState({ width: 0, height: 0, phone: false });
   const [view, setView] = useState<View | null>(null);
-  const fitted = Math.min(size.width / background.width, size.height / background.height);
-
-  const constrain = ({ x, y, k }: View): View => {
-    const axis = (offset: number, content: number, frame: number) =>
-      content <= frame ? (frame - content) / 2 : Math.min(0, Math.max(frame - content, offset));
-    return { k, x: axis(x, background.width * k, size.width), y: axis(y, background.height * k, size.height) };
-  };
-  // Until the viewer zooms or pans, the whole background stays fitted to the window.
-  const current = constrain(view && view.k > fitted ? view : { x: 0, y: 0, k: fitted });
-
-  const zoomAt = (x: number, y: number, factor: number) => {
-    const k = Math.min(Math.max(current.k * factor, fitted), fitted * MAX_ZOOM);
-    const ratio = k / current.k;
-    setView(k === fitted ? null : constrain({ k, x: x - (x - current.x) * ratio, y: y - (y - current.y) * ratio }));
-  };
-  const zoomRef = useRef(zoomAt);
-  zoomRef.current = zoomAt;
 
   useLayoutEffect(() => {
     const element = svg.current as SVGSVGElement;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      setSize({ width, height, phone: matchMedia(PHONE).matches });
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -106,6 +86,18 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
     document.fonts?.addEventListener('loadingdone', remeasure);
     return () => document.fonts?.removeEventListener('loadingdone', remeasure);
   }, []);
+
+  // A narrow map shows each place as a circle with a count, and leaves the names to the panel.
+  const compact = size.width > 0 && size.width < COMPACT_WIDTH;
+  // On a phone, a map with places starts on them. A narrowed computer window is compact too, but is left as it was.
+  const labelFont = `${PLACE_LABEL.weight} ${PLACE_LABEL.size}px ${sans}`;
+  const extents = compact && size.phone ? placeExtents(map, (label) => measure(label, labelFont)) : [];
+  const framing = frameMap(background, size, extents);
+  const current = resolveView(framing, view);
+
+  const zoomAt = (x: number, y: number, factor: number) => setView(zoomView(framing, current, [x, y], factor));
+  const zoomRef = useRef(zoomAt);
+  zoomRef.current = zoomAt;
 
   useEffect(() => {
     const element = svg.current as SVGSVGElement;
@@ -138,9 +130,10 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
     if (!dragged.current && Math.hypot(dx, dy) < 4) return;
     if (!dragged.current) event.currentTarget.setPointerCapture(event.pointerId);
     dragged.current = true;
-    // A fitted map has nowhere to go, and storing a view would stop it refitting when the window changes.
-    if (started.from.k <= fitted) return;
-    setView(constrain({ ...started.from, x: started.from.x + dx, y: started.from.y + dy }));
+    // A map that is all the way out has nowhere to go, and storing a view would stop it refitting when the window
+    // changes.
+    const next = panView(framing, started.from, dx, dy);
+    if (next) setView(next);
   };
   const onPointerUp = () => {
     drag.current = null;
@@ -154,8 +147,6 @@ export function MapView({ map, url, shapes, scene, focus, selectedId, onSelect, 
   const markerRadius = new Map(map.points.map((point) => [point.id, radiusOf(point)]));
   const visuals = new Map(scene.points.map(({ point, visual }) => [point.id, visual]));
   const columns = layOutPlaces(map.places, placeRows(map, new Set(visuals.keys())), toScreen);
-  // A narrow map shows each place as a circle with a count, and leaves the names to the panel.
-  const compact = size.width > 0 && size.width < COMPACT_WIDTH;
   // Edges meet a listed name at its inner end, beside the place dot, or the edge of its place's circle.
   const columnOf = new Map<string, Column>();
   for (const column of columns) {
