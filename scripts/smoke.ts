@@ -1,5 +1,6 @@
 /** pnpm smoke: builds the site and uses it in a real browser the way a viewer would. */
 import assert from 'node:assert/strict';
+import type { Locator, Page } from 'playwright';
 import { build, preview } from 'vite';
 import { launch, mapReady, openPage } from './browser.ts';
 import { fail, mapNames, ROOT } from './lib.ts';
@@ -9,15 +10,55 @@ const server = await preview({ root: ROOT, logLevel: 'error', preview: { port: 0
 const address = server.resolvedUrls?.local[0] ?? fail('The preview server did not start.');
 const browser = await launch();
 
-async function withPage(query: string, run: (page: Awaited<ReturnType<typeof openPage>>['page']) => Promise<void>) {
-  const { page, problems } = await openPage(browser);
+async function withPage(query: string, run: (page: Page) => Promise<void>, size?: { width: number; height: number }) {
+  const { page, problems } = await openPage(browser, size);
   await page.goto(`${address}${query}`);
   await run(page);
   assert.deepEqual(problems, [], `problems on ${query || 'the index page'}`);
   await page.close();
 }
 
+const SMALL_PHONE = { width: 360, height: 640 };
+const PHONES = [{ width: 390, height: 844 }, SMALL_PHONE];
+const COMPUTER = { width: 1400, height: 900 };
+
+/** Where each matching element is on the page, whether or not it is scrolled into view. */
+const boxes = (found: Locator) =>
+  found.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height, name: element.getAttribute('aria-label') ?? element.textContent };
+    }),
+  );
+type Box = Awaited<ReturnType<typeof boxes>>[number];
+
+function assertFingerSized(found: Box[], where: string) {
+  assert.ok(found.length > 0, `nothing to measure ${where}`);
+  for (const { name, width, height } of found)
+    assert.ok(width >= 43.99 && height >= 43.99, `${name} is ${width}x${height} ${where}`);
+}
+
+const overlaps = (a: Box, b: Box) =>
+  a.x + a.width - b.x > 0.01 &&
+  b.x + b.width - a.x > 0.01 &&
+  a.y + a.height - b.y > 0.01 &&
+  b.y + b.height - a.y > 0.01;
+
+function assertApart(found: Box[], where: string) {
+  found.forEach((a, i) => {
+    for (const b of found.slice(i + 1)) assert.ok(!overlaps(a, b), `${a.name} overlaps ${b.name} ${where}`);
+  });
+}
+
+/** Scrolls a panel as far as it goes, and says how far that was. */
+const scrollToEnd = (panel: Locator) =>
+  panel.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollTop;
+  });
+
 const hasPlacesDemo = mapNames().includes('places-demo');
+const hasRomanExpansion = mapNames().includes('roman-expansion');
 const hasFeatureDemo = mapNames().includes('feature-demo');
 
 const steps: Record<string, () => Promise<void>> = {
@@ -200,8 +241,183 @@ const placesSteps: Record<string, () => Promise<void>> = {
     assert.deepEqual(problems, [], 'problems on the phone');
     await page.close();
   },
+
+  'phone controls are big enough for a finger, and clear of each other': async () => {
+    // The city lists its names; the harbor has a connection with a source.
+    for (const size of PHONES)
+      for (const select of ['city', 'harbor'])
+        await withPage(
+          `?map=places-demo&t=1999&select=${select}`,
+          async (page) => {
+            await mapReady(page);
+            const panel = page.getByRole('complementary');
+            const where = `for ${select} at ${size.width}x${size.height}`;
+            const zoom = page.locator('.zoom button');
+            const seeAll = page.getByRole('button', { name: 'See all' });
+            assertFingerSized(await boxes(panel.getByRole('button', { name: 'Close' })), where);
+            assertFingerSized(await boxes(zoom), where);
+            assertFingerSized(await boxes(panel.locator('li button')), where);
+            if (select === 'harbor') assertFingerSized(await boxes(panel.getByRole('link', { name: 'Source' })), where);
+            assertFingerSized(await boxes(seeAll), where);
+            assertApart(await boxes(panel.locator('button, a')), where);
+            await scrollToEnd(panel);
+            assertApart(await boxes(panel.locator('button, a')), `${where}, scrolled to the end`);
+            const play = page.getByRole('button', { name: 'Play' });
+            const slider = page.getByRole('slider', { name: 'Date' });
+            const outside = await Promise.all([zoom, play, seeAll, slider].map(boxes));
+            assertApart(outside.flat(), where);
+          },
+          size,
+        );
+  },
+
+  'the close button stays in view while a phone panel scrolls': async () => {
+    for (const select of ['city', 'harbor'])
+      await withPage(
+        `?map=places-demo&t=1999&select=${select}`,
+        async (page) => {
+          await mapReady(page);
+          const panel = page.getByRole('complementary');
+          const close = panel.getByRole('button', { name: 'Close' });
+          assert.ok((await scrollToEnd(panel)) > 0, `the ${select} panel scrolls`);
+          const [outer] = await boxes(panel);
+          const [inner] = await boxes(close);
+          assert.ok(outer && inner, 'the panel and its close button are there');
+          assert.ok(
+            inner.y >= outer.y - 0.5 && inner.y + inner.height <= outer.y + outer.height + 0.5,
+            `close is in view in the ${select} panel: ${inner.y} in ${outer.y} to ${outer.y + outer.height}`,
+          );
+          await close.click();
+          await panel.waitFor({ state: 'detached' });
+        },
+        SMALL_PHONE,
+      );
+  },
+
+  'the page does not scroll on a phone': async () => {
+    for (const size of PHONES)
+      for (const query of ['?map=places-demo&t=1999', '?map=places-demo&t=1999&select=city'])
+        await withPage(
+          query,
+          async (page) => {
+            await mapReady(page);
+            const height = await page.evaluate(() => document.documentElement.scrollHeight);
+            assert.ok(height <= size.height, `the page is ${height} tall on a ${size.height} screen at ${query}`);
+            const [slider] = await boxes(page.getByRole('slider', { name: 'Date' }));
+            assert.ok((slider?.height ?? 0) >= 44, 'the date slider is still at least 44 pixels tall');
+          },
+          size,
+        );
+  },
+
+  'long words wrap in panels, and the computer layout keeps its sizes': async () => {
+    const word = 'a'.repeat(120);
+    for (const size of [...PHONES, COMPUTER])
+      for (const select of ['city', 'harbor'])
+        await withPage(
+          `?map=places-demo&t=1999&select=${select}`,
+          async (page) => {
+            await mapReady(page);
+            const panel = page.getByRole('complementary');
+            const where = `for ${select} at ${size.width}x${size.height}`;
+            if (size === COMPUTER && select === 'city') {
+              const zoom = await boxes(page.locator('.zoom button'));
+              for (const { width, height } of zoom)
+                assert.ok(Math.abs(width - 31.5) < 0.5 && Math.abs(height - 31.5) < 0.5, 'zoom keeps its size');
+              assert.ok((zoom[1]?.y ?? 0) > (zoom[0]?.y ?? 0) && zoom[1]?.x === zoom[0]?.x, 'zoom stays stacked');
+              for (const name of ['The Lanterns', 'Bo Marsh', 'Cass Oduya']) {
+                const [row] = await boxes(panel.getByRole('button', { name }));
+                assert.ok(Math.abs((row?.height ?? 0) - 22.5) < 0.5, `${name} keeps its height`);
+              }
+              const [seeAll] = await boxes(page.getByRole('button', { name: 'See all' }));
+              assert.ok(Math.abs((seeAll?.height ?? 0) - 39) < 0.5, '"See all" keeps its height');
+              const close = panel.getByRole('button', { name: 'Close' });
+              assert.notEqual(await close.evaluate((element) => getComputedStyle(element).position), 'sticky');
+            }
+            const target =
+              select === 'city'
+                ? panel.getByRole('button', { name: 'The Lanterns' })
+                : panel.getByRole('heading').first();
+            await target.evaluate((element, text) => element.append(text), word);
+            const over = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);
+            assert.ok(over <= 0, `the panel scrolls ${over} pixels sideways ${where}`);
+            // A phone panel can widen along with its content, so the page has to be checked too.
+            const width = await page.evaluate(() => document.documentElement.scrollWidth);
+            assert.ok(width <= size.width, `the page is ${width} wide ${where}`);
+          },
+          size,
+        );
+  },
+
+  // No circle in this map is near a corner, so this stands in a wide map, whose background is 2.9 times as wide as it
+  // is tall and so leaves a band above itself.
+  'the zoom buttons keep clear of the circles on a phone': async () => {
+    for (const size of PHONES)
+      for (const select of ['', '&select=city'])
+        await withPage(
+          `?map=places-demo&t=1999${select}`,
+          async (page) => {
+            await mapReady(page);
+            const where = `at ${size.width}x${size.height}${select}`;
+            const zoom = await boxes(page.locator('.zoom button'));
+            const circles = await boxes(page.locator('.place-circle .dot'));
+            assert.ok(circles.length > 0, `circles show ${where}`);
+            for (const button of zoom)
+              for (const circle of circles) assert.ok(!overlaps(button, circle), `zoom covers a circle ${where}`);
+            if (size !== SMALL_PHONE || !select) return;
+            const [map] = await boxes(page.locator('.map'));
+            assert.ok(map, 'the map is there');
+            const band = (map.height - size.width / 2.9) / 2;
+            const depth = Math.max(...zoom.map((button) => button.y + button.height)) - map.y;
+            assert.ok(depth <= band, `zoom reaches ${depth} down, into a wide map starting at ${band}`);
+          },
+          size,
+        );
+  },
+
+  'events in a phone list have a star in place of the dot': async () => {
+    await withPage(
+      '?map=places-demo&t=1999&select=city',
+      async (page) => {
+        await mapReady(page);
+        const panel = page.getByRole('complementary');
+        const event = panel.getByRole('button', { name: 'Event First harbor festival', exact: true });
+        assert.ok(await event.getByRole('img', { name: 'Event' }).isVisible(), 'the event shows a star');
+        assert.equal(await event.locator('i[aria-hidden]').isVisible(), false, 'the event has no dot');
+        const other = panel.getByRole('button', { name: 'The Lanterns', exact: true });
+        assert.ok(await other.locator('i[aria-hidden]').isVisible(), 'another name keeps its dot');
+        assert.equal(await other.locator('.star').count(), 0, 'another name has no star');
+      },
+      PHONES[0],
+    );
+    await withPage('?map=places-demo&t=1999&select=city', async (page) => {
+      await mapReady(page);
+      const panel = page.getByRole('complementary');
+      const event = panel.getByRole('button', { name: 'First harbor festival', exact: true });
+      assert.ok(await event.locator('i[aria-hidden]').isVisible(), 'a computer list keeps the dot');
+      assert.equal(await panel.locator('.star:visible').count(), 0, 'no star on a computer');
+    });
+  },
 };
 if (hasPlacesDemo) Object.assign(steps, placesSteps);
+
+// This step uses roman-expansion, the demo map with linked captions.
+const romanSteps: Record<string, () => Promise<void>> = {
+  'a caption link is big enough for a finger': () =>
+    withPage(
+      '?map=roman-expansion&t=-50&select=alesia',
+      async (page) => {
+        await mapReady(page);
+        const panel = page.getByRole('complementary');
+        const link = panel.locator('figcaption a');
+        assertFingerSized(await boxes(link), 'under a picture');
+        await scrollToEnd(panel);
+        assertApart(await boxes(panel.locator('button, a')), 'with the panel scrolled to the end');
+      },
+      SMALL_PHONE,
+    ),
+};
+if (hasRomanExpansion) Object.assign(steps, romanSteps);
 
 let failed = false;
 try {

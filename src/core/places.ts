@@ -8,6 +8,8 @@ export interface PlaceRow {
   id: string;
   label: string;
   color: string;
+  /** On a point: "star" marks an event. */
+  marker?: MapPoint['marker'];
   /** On a heading: starts a new column at this map position. */
   at?: Position;
 }
@@ -21,7 +23,7 @@ export function placeRows(map: DiachronicMap, visible: ReadonlySet<string>): Map
   const order = new Map(map.points.map((point, i) => [point.id, i]));
   const byArrival = (a: MapPoint, b: MapPoint) =>
     startOf(a.start) - startOf(b.start) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
-  const row = (point: MapPoint): PlaceRow => ({ kind: 'point', id: point.id, label: point.label, color: point.color });
+  const row = ({ id, label, color, marker }: MapPoint): PlaceRow => ({ kind: 'point', id, label, color, marker });
 
   const result = new Map<string, PlaceRow[]>();
   for (const place of map.places) {

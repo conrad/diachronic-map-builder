@@ -91,6 +91,26 @@ describe('placeRows', () => {
     ]);
   });
 
+  it('says which names are events', () => {
+    const events = fixtureMap({
+      edges: [],
+      places: [{ id: 'p', label: 'P', at: [0.5, 0.5], groups: [{ id: 'g', label: 'G' }] }],
+      points: [
+        point('show', '1 CE', { place: 'p', marker: 'star' }),
+        point('band', '2 CE', { place: 'p', group: 'g' }),
+      ],
+    });
+    expect(
+      placeRows(events, new Set(['show', 'band']))
+        .get('p')
+        ?.map((row) => [row.id, row.marker]),
+    ).toEqual([
+      ['show', 'star'],
+      ['p/g', undefined],
+      ['band', 'dot'],
+    ]);
+  });
+
   it('never lists milestones', () => {
     const withMilestone = fixtureMap({
       edges: [],

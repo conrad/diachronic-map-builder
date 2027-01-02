@@ -371,6 +371,8 @@ text.area {
   bottom: 0;
   width: var(--panel-width);
   overflow-y: auto;
+  /* A long word, such as a web address, wraps rather than widening the panel. */
+  overflow-wrap: anywhere;
   padding: 1.25rem;
   background: var(--panel);
   border-left: 1px solid var(--rule);
@@ -463,6 +465,11 @@ text.area {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
+}
+
+/* An event's star, which only the phone layout shows in place of the dot. */
+.place-panel .star {
+  display: none;
 }
 
 .panel .milestones li span:not(.when, .detail) {
@@ -667,8 +674,10 @@ text.area {
 }
 
 @media (max-width: 640px) {
+  /* The bottom padding holds what the slider's negative margin below sticks out, so the page doesn't scroll. */
   .timeline {
     grid-template-columns: auto 1fr;
+    padding-bottom: 13px;
   }
 
   .timeline:has(.see-all) {
@@ -677,6 +686,7 @@ text.area {
 
   .see-all {
     grid-area: 1 / 3;
+    height: 44px;
   }
 
   .track {
@@ -685,9 +695,75 @@ text.area {
 
   /* Room for a finger. */
   .play,
-  .chapters button {
+  .chapters button,
+  .zoom button {
     width: 44px;
     height: 44px;
+  }
+
+  /* A row in the corner, which reaches less far down the map than a stack. */
+  .zoom {
+    left: 4px;
+    top: 4px;
+    grid-auto-flow: column;
+  }
+
+  /* Dev only: clear of the zoom row. */
+  .inspect-toggle {
+    left: 104px;
+  }
+
+  /* Stays in view while the panel scrolls, over whatever passes under it. */
+  .panel .close {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--panel);
+  }
+
+  /* Keeps names and links out from under the close button, which reaches 34px into the content. */
+  .panel :is(li, figcaption) {
+    padding-right: 2.5rem;
+  }
+
+  .panel li button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.4rem 0;
+  }
+
+  /* The button's own height spaces these rows. */
+  .panel li:has(> button:first-child) {
+    padding-top: 0;
+  }
+
+  .place-panel li {
+    padding-bottom: 0;
+  }
+
+  .panel a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The star takes the dot's column, and the dot after it goes. */
+  .place-panel .star {
+    display: flex;
+    justify-content: center;
+    height: auto;
+    border-radius: 0;
+    font-style: normal;
+  }
+
+  .place-panel .star + i {
+    display: none;
   }
 
   /* A taller hit area, pulled back by its extra height so the line stays right under the marks. */
