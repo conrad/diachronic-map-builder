@@ -701,17 +701,14 @@ text.area {
     height: 44px;
   }
 
-  /* A row in the corner, which reaches less far down the map than a stack. It starts in the title bar's empty bottom
-     padding, so that it stays above the circles even when a tall panel shrinks the map. */
+  /* A row, which reaches less far down the map than a stack. It starts in the title bar's empty bottom padding, so that
+     it stays above the circles even when a tall panel shrinks the map. It takes the right corner: two buttons side by
+     side on the left would reach circles near that corner. */
   .zoom {
-    left: 4px;
+    left: auto;
+    right: 4px;
     top: -0.6rem;
     grid-auto-flow: column;
-  }
-
-  /* Dev only: clear of the zoom row. */
-  .inspect-toggle {
-    left: 104px;
   }
 
   /* Stays in view while the panel scrolls, over whatever passes under it. */

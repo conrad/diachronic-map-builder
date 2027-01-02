@@ -405,16 +405,26 @@ if (hasPlacesDemo) Object.assign(steps, placesSteps);
 const romanSteps: Record<string, () => Promise<void>> = {
   // The panel shrinks the map to its smallest here, which brings circles and the image's edge closest to the zoom row.
   'the zoom buttons stay clear when a tall panel shrinks the map': async () => {
-    for (const size of PHONES)
+    // Londinium sits nearest the map's top left corner, and shows in the two later cases.
+    const cases = [
+      ...PHONES.map((size) => ({ size, query: 't=-50&select=alesia' })),
+      { size: { width: 390, height: 844 }, query: 't=150&select=sarmizegetusa' },
+      { size: SMALL_PHONE, query: 't=150&select=rome' },
+    ];
+    for (const { size, query } of cases)
       await withPage(
-        '?map=roman-expansion&t=-50&select=alesia',
+        `?map=roman-expansion&${query}`,
         async (page) => {
           await mapReady(page);
-          const where = `at ${size.width}x${size.height}`;
+          const where = `at ${size.width}x${size.height}, ${query}`;
           const zoom = await boxes(page.locator('.zoom button'));
           const [ring] = await boxes(page.locator('.marker .selection'));
           assert.ok(ring, `the selected circle shows ${where}`);
           for (const button of zoom) assert.ok(!overlaps(button, ring), `zoom covers the selected circle ${where}`);
+          const circles = await boxes(page.locator('.marker .dot'));
+          assert.ok(circles.length > 1, `circles show ${where}`);
+          for (const button of zoom)
+            for (const circle of circles) assert.ok(!overlaps(button, circle), `zoom covers a circle ${where}`);
           const [map] = await boxes(page.locator('.map'));
           assert.ok(map, 'the map is there');
           // Where a map 2.9 times as wide as it is tall would start, as in the step on places-demo.
