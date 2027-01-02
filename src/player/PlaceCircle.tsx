@@ -7,6 +7,9 @@ export const COMPACT_WIDTH = 640;
 /** A circle's area grows with the number of names it stands for. */
 export const circleRadius = (count: number) => 8 + 4 * Math.sqrt(count);
 
+/** The label's distance below the circle, and its font, which styles.css also sets. */
+export const PLACE_LABEL = { offset: 9, size: 11, weight: 600 };
+
 interface Props {
   place: Place;
   at: Position;
@@ -51,7 +54,7 @@ export function PlaceCircle({ place, at, count, opacity, scale, selected, ringed
       <text className="count" textAnchor="middle" dominantBaseline="central">
         {count}
       </text>
-      <text className="place-label" y={radius + 9} textAnchor="middle" dominantBaseline="central">
+      <text className="place-label" y={radius + PLACE_LABEL.offset} textAnchor="middle" dominantBaseline="central">
         {place.label}
       </text>
     </g>

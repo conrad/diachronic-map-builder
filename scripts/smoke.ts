@@ -108,6 +108,61 @@ const featureSteps: Record<string, () => Promise<void>> = {
 };
 if (hasFeatureDemo) Object.assign(steps, featureSteps);
 
+type Page = Awaited<ReturnType<typeof openPage>>['page'];
+
+/** Opens places-demo at a size, waits for its circles, and fails on anything the browser complains about. */
+async function withCircles(size: { width: number; height: number }, query: string, run: (page: Page) => Promise<void>) {
+  const { page, problems } = await openPage(browser, size);
+  await page.goto(`${address}?map=places-demo&${query}`);
+  await mapReady(page);
+  await page.locator('.place-circle').first().waitFor();
+  await run(page);
+  assert.deepEqual(problems, [], `problems on ${query} at ${size.width}x${size.height}`);
+  await page.close();
+}
+
+const PHONE = { width: 390, height: 844 };
+
+async function boxOf(page: Page, selector: string) {
+  const box = await page.locator(selector).boundingBox();
+  assert.ok(box, `${selector} is drawn`);
+  return box;
+}
+const imageBox = (page: Page) => boxOf(page, '.map > svg > g > image');
+
+const near = (actual: number, expected: number, message: string) =>
+  assert.ok(Math.abs(actual - expected) < 1, `${message}: ${actual}, not ${expected}`);
+
+/** Every circle on the map, with its label, is inside the map area. */
+async function circlesInside(page: Page) {
+  const map = await boxOf(page, '.map');
+  const circles = await page.locator('.place-circle').all();
+  assert.equal(circles.length, 3, 'every place shows');
+  for (const circle of circles) {
+    const box = await circle.boundingBox();
+    assert.ok(
+      box &&
+        box.x >= map.x &&
+        box.y >= map.y &&
+        box.x + box.width <= map.x + map.width &&
+        box.y + box.height <= map.y + map.height,
+      `${await circle.getAttribute('data-id')} is on screen`,
+    );
+  }
+}
+
+/** Retries a check until it passes, because the map redraws a moment after its area changes size. */
+async function eventually(check: () => Promise<void>) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await check();
+    } catch (error) {
+      if (tries === 50) throw error;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  }
+}
+
 // These steps use places-demo.
 const placesSteps: Record<string, () => Promise<void>> = {
   'an arrival card shows while playing': () =>
@@ -200,6 +255,58 @@ const placesSteps: Record<string, () => Promise<void>> = {
     assert.deepEqual(problems, [], 'problems on the phone');
     await page.close();
   },
+
+  'a phone starts on the places, not the whole background': async () => {
+    const images: Awaited<ReturnType<typeof imageBox>>[] = [];
+    for (const query of ['t=1975', 't=1999', 't=1999&all']) {
+      await withCircles(PHONE, query, async (page) => {
+        const image = await imageBox(page);
+        const whole = ((await boxOf(page, '.map')).width * 800) / 1200;
+        assert.ok(image.height > 1.4 * whole, `the map is ${image.height} px tall, against ${whole} fitted`);
+        if (query.endsWith('all')) await circlesInside(page);
+        images.push(image);
+      });
+    }
+    // Places appear and gain names over time, and the view stays where it is.
+    for (const image of images) assert.deepEqual(image, images[0], 'the start view is the same at every date');
+  },
+
+  "the phone's start view refits, pans and zooms": () =>
+    withCircles(PHONE, 't=1999', async (page) => {
+      const start = await imageBox(page);
+      const tall = (await boxOf(page, '.map')).height;
+      await page.locator('.place-circle[data-id=city]').click();
+      await eventually(async () => {
+        assert.ok((await boxOf(page, '.map')).height < tall, 'the sheet takes part of the map area');
+        await circlesInside(page);
+      });
+      await page.keyboard.press('Escape');
+      await eventually(async () => assert.deepEqual(await imageBox(page), start, 'the start view is back'));
+
+      const map = await boxOf(page, '.map');
+      const [x, y] = [map.x + map.width / 2, map.y + map.height - 40];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 60, y, { steps: 4 });
+      await page.mouse.up();
+      near((await imageBox(page)).x, start.x + 60, 'the map followed the pointer');
+
+      for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zoom out' }).click();
+      near((await imageBox(page)).width, map.width, 'the whole background shows');
+      near((await imageBox(page)).x, map.x, 'none of it is cut off');
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      near((await imageBox(page)).width, map.width * 1.5, 'zooming in again');
+    }),
+
+  'a narrow computer window still fits the whole background': () =>
+    withCircles({ width: 900, height: 844 }, 't=1999&select=city', async (page) => {
+      await eventually(async () => {
+        const map = await boxOf(page, '.map');
+        const image = await imageBox(page);
+        near(image.width, Math.min(map.width, map.height * 1.5), 'the map is fitted');
+        near(image.x + image.width / 2, map.x + map.width / 2, 'the map is centred');
+      });
+    }),
 };
 if (hasPlacesDemo) Object.assign(steps, placesSteps);
 

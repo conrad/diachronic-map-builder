@@ -1,7 +1,7 @@
 let canvas: CanvasRenderingContext2D | null = null;
 /**
  * Widths already measured, by font and text. Cleared when a font finishes loading. It needs no size limit: only text
- * from cards that have been drawn gets in, so each map has a finite set.
+ * from cards that have been drawn and from place labels gets in, so each map has a finite set.
  */
 const widths = new Map<string, number>();
 
